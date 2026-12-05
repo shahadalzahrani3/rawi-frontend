@@ -5,6 +5,7 @@ function NarratorTopbar({ name, notificationCount }) {
 
   const handleLogout = () => {
     sessionStorage.removeItem("rawiDemoUser");
+    sessionStorage.removeItem("rawiToken");
     navigate("/login");
   };
 

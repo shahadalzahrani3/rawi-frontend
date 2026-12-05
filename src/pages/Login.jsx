@@ -74,7 +74,7 @@ function Login() {
           token
         })
       );
-
+      sessionStorage.setItem("rawiToken", token);
       if (remember) {
         localStorage.setItem(
           "rawiRememberEmail",
