@@ -375,3 +375,29 @@ router.post("/", requireAuth, requireRole("author"), createProject);
 ```
 In the controller, `req.user` is the logged-in user.
 
+#### Book projects (Member 3 - Fatema Algadihi)
+All routes need the header `Authorization: Bearer <token>`.
+
+| Method | Endpoint | Role | Description |
+| --- | --- | --- | --- |
+| POST | `/projects` | Author | Create a book project (saved as draft) |
+| GET | `/projects/mine` | Author | List own projects |
+| GET | `/projects` | Narrator, Admin | List approved, visible projects (`?genre=`, `?dialect=`) |
+| GET | `/projects/:id` | Owner, Admin, Narrator (approved or selected) | View one project |
+| PUT | `/projects/:id` | Owner | Edit (draft, pending or rejected); returns it to draft |
+| PATCH | `/projects/:id/submit` | Owner | Send a draft or rejected project for approval |
+| DELETE | `/projects/:id` | Owner | Delete (not in progress or completed) |
+
+**Example request: `POST /projects`**
+```json
+{ "title": "Test book", "description": "A short test", "genre": "رواية", "budget": 1000 }
+```
+**Response 201** (shortened)
+```json
+{ "status": "success", "data": { "project": { "_id": "...", "title": "Test book", "genre": "رواية", "budget": 1000, "status": "draft" } } }
+```
+**Required:** title, description, genre, budget (at least 1). A deadline, if sent, must be in the future.
+
+**Errors:** 400 invalid or missing data · 401 not logged in · 403 wrong role or not the owner · 404 not found · 409 not allowed in the current status
+
+**Front-end setup:** create `.env.local` in the root folder with `VITE_API_URL=http://localhost:5001/api`.
