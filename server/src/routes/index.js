@@ -5,6 +5,7 @@ import projectRoutes from "./project.routes.js";
 import adminRoutes from "./admin.routes.js";
 import auditionRoutes from "./audition.routes.js";
 import voiceSampleRoutes from "./voiceSample.routes.js";
+import deliveryRoutes from "./delivery.routes.js";
 
 const router = Router();
 
@@ -14,5 +15,6 @@ router.use("/projects", projectRoutes);
 router.use("/admin", adminRoutes);
 router.use("/auditions", auditionRoutes);
 router.use("/voice-samples", voiceSampleRoutes);
+router.use("/deliveries", deliveryRoutes);
 
 export default router;
