@@ -1155,3 +1155,223 @@ select:focus-visible {
   justify-self: start;
   margin-top: 8px;
 }
+/* ==========================================
+   ADMIN LAYOUT - MATCH NARRATOR
+========================================== */
+
+.admin-app {
+  min-height: 100vh;
+  background: #f3f3ef;
+  color: var(--ink);
+}
+
+/* ---------- Admin Top Bar ---------- */
+
+.admin-topbar {
+  display: flex;
+  align-items: center;
+  gap: 48px;
+  min-height: 76px;
+  padding: 12px 32px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-topbar-links {
+  display: flex;
+  gap: 32px;
+}
+
+.admin-topbar-links a {
+  color: var(--muted);
+  font-size: 15px;
+  text-decoration: none;
+}
+
+.admin-topbar-links a:hover,
+.admin-topbar-links a.active {
+  color: var(--ink);
+}
+
+.admin-topbar-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-inline-start: auto;
+}
+
+.admin-circle {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.admin-avatar {
+  border-color: transparent;
+  background: #dfe0dc;
+  font-weight: 700;
+}
+
+.admin-user-name {
+  font-size: 14px;
+}
+
+.admin-logout {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---------- Admin Body ---------- */
+
+.admin-body {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  min-height: calc(100vh - 77px);
+}
+
+.admin-main {
+  min-width: 0;
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding: 40px clamp(20px, 3vw, 40px) 60px;
+}
+
+/* ---------- Admin Sidebar ---------- */
+
+.admin-body .sidebar {
+  position: static;
+  width: auto;
+  height: auto;
+  min-height: calc(100vh - 77px);
+  gap: 18px;
+  padding: 32px 16px;
+  background: #ebebe7;
+  color: var(--ink);
+  border-inline-end: 1px solid var(--line);
+}
+
+.admin-body .sidebar-brand {
+  margin: 0 12px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.admin-body .sidebar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-body .sidebar nav a {
+  display: flex;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 15px;
+  text-decoration: none;
+  transition: background-color 150ms ease;
+}
+
+.admin-body .sidebar nav a:hover {
+  background: #e0e1dc;
+  color: var(--ink);
+}
+
+.admin-body .sidebar nav a.active {
+  background: var(--ink);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* ---------- Admin Responsive ---------- */
+
+@media (max-width: 900px) {
+  .admin-topbar-links {
+    display: none;
+  }
+
+  .admin-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .admin-body .sidebar {
+    min-height: auto;
+    padding: 12px 16px;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .admin-body .sidebar-brand {
+    display: none;
+  }
+
+  .admin-body .sidebar nav {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+
+  .admin-body .sidebar nav a {
+    flex: 0 0 auto;
+    padding: 9px 12px;
+  }
+}
+
+@media (max-width: 560px) {
+  .admin-topbar {
+    padding: 10px 16px;
+  }
+
+  .admin-user-name {
+    display: none;
+  }
+}
+
+/* ---------- Admin Details Modal ---------- */
+
+.admin-details-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.admin-details-modal {
+  width: min(100%, 500px);
+  padding: 30px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  text-align: right;
+}
+
+.admin-details-modal h2 {
+  margin: 0 0 24px;
+}
+
+.admin-details-modal p {
+  margin: 0;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-details-modal .button {
+  margin-top: 20px;
+}
