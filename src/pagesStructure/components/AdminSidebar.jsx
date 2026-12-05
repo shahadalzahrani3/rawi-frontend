@@ -8,7 +8,6 @@ function AdminSidebar() {
       <h2 className="sidebar-brand">RAWI</h2>
 
       <nav>
-
         <Link className={pathname === "/admin/dashboard" ? "active" : ""} to="/admin/dashboard">
           لوحة التحكم
         </Link>
@@ -48,7 +47,6 @@ function AdminSidebar() {
         <Link className={pathname === "/admin/profile" ? "active" : ""} to="/admin/profile">
           الملف الشخصي
         </Link>
-
       </nav>
     </aside>
   );
