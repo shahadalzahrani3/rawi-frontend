@@ -5,6 +5,10 @@ import {
   getProjects,
   reviewProject,
   updateProjectVisibility,
+  getAuditions,
+  getDeliveries,
+  getTransactions,
+  getCommission,
 } from "../controllers/admin.controller.js";
 
 import {
@@ -26,5 +30,10 @@ router.patch(
   "/projects/:id/visibility",
   updateProjectVisibility
 );
+
+router.get("/auditions", getAuditions);
+router.get("/deliveries", getDeliveries);
+router.get("/transactions", getTransactions);
+router.get("/commission", getCommission);
 
 export default router;

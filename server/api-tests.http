@@ -1,0 +1,64 @@
+### ==========================================
+### RAWI - Member 4 API Tests
+### ==========================================
+
+@baseUrl = http://localhost:5001/api
+
+
+### 1. Health check
+
+GET {{baseUrl}}/health
+
+
+### 2. Admin login
+
+# @name adminLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@rawi.test",
+  "password": "Rawi@1234"
+}
+
+
+### 3. Get all users - Admin
+
+GET {{baseUrl}}/admin/users
+Authorization: Bearer {{adminLogin.response.body.data.token}}
+
+
+### 4. Get Admin projects
+
+GET {{baseUrl}}/admin/projects
+Authorization: Bearer {{adminLogin.response.body.data.token}}
+
+
+### 5. Get Admin auditions
+
+GET {{baseUrl}}/admin/auditions
+Authorization: Bearer {{adminLogin.response.body.data.token}}
+
+
+### 6. Get Admin deliveries
+
+GET {{baseUrl}}/admin/deliveries
+Authorization: Bearer {{adminLogin.response.body.data.token}}
+
+
+### 7. Get Admin transactions
+
+GET {{baseUrl}}/admin/transactions
+Authorization: Bearer {{adminLogin.response.body.data.token}}
+
+
+### 8. Get Admin commission
+
+GET {{baseUrl}}/admin/commission
+Authorization: Bearer {{adminLogin.response.body.data.token}}
+
+
+### 9. Get Admin notifications
+
+GET {{baseUrl}}/notifications
+Authorization: Bearer {{adminLogin.response.body.data.token}}

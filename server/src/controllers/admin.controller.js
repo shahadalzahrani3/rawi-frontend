@@ -1,4 +1,11 @@
-import { User, Project } from "../models/index.js";
+import {
+  User,
+  Project,
+  Audition,
+  Delivery,
+  Payment,
+} from "../models/index.js";
+
 import AppError from "../utils/AppError.js";
 import { checkId } from "../utils/validate.js";
 
@@ -15,7 +22,7 @@ export async function getUsers(req, res) {
   }
 
   const users = await User.find(filter)
-    .select("-password")
+    .select("-passwordHash")
     .sort({ createdAt: -1 });
 
   res.json({
@@ -154,5 +161,97 @@ export async function updateProjectVisibility(req, res) {
   res.json({
     status: "success",
     data: { project },
+  });
+}
+
+// Get all auditions for admin monitoring
+export async function getAuditions(req, res) {
+  const filter = {};
+
+  if (typeof req.query.status === "string" && req.query.status) {
+    filter.status = req.query.status;
+  }
+
+  const auditions = await Audition.find(filter)
+    .populate("project", "title status")
+    .populate("narrator", "fullName email")
+    .sort({ createdAt: -1 });
+
+  res.json({
+    status: "success",
+    data: { auditions },
+  });
+}
+
+// Get all deliveries for admin monitoring
+export async function getDeliveries(req, res) {
+  const filter = {};
+
+  if (typeof req.query.status === "string" && req.query.status) {
+    filter.status = req.query.status;
+  }
+
+  const deliveries = await Delivery.find(filter)
+    .populate("project", "title status")
+    .populate("author", "fullName email")
+    .populate("narrator", "fullName email")
+    .sort({ updatedAt: -1 });
+
+  res.json({
+    status: "success",
+    data: { deliveries },
+  });
+}
+
+// Get all transactions for admin monitoring
+export async function getTransactions(req, res) {
+  const filter = {};
+
+  if (typeof req.query.status === "string" && req.query.status) {
+    filter.status = req.query.status;
+  }
+
+  const payments = await Payment.find(filter)
+    .populate("project", "title")
+    .populate("author", "fullName email")
+    .populate("narrator", "fullName email")
+    .sort({ createdAt: -1 });
+
+  res.json({
+    status: "success",
+    data: { payments },
+  });
+}
+
+// Get platform commission summary
+export async function getCommission(req, res) {
+  const [summary] = await Payment.aggregate([
+    {
+      $match: {
+        status: "paid",
+      },
+    },
+    {
+      $group: {
+        _id: null,
+        totalPayments: { $sum: "$amount" },
+        totalCommission: { $sum: "$commission" },
+        totalNarratorEarnings: { $sum: "$narratorAmount" },
+        transactionCount: { $sum: 1 },
+      },
+    },
+  ]);
+
+  res.json({
+    status: "success",
+    data: {
+      commissionRate: 0.15,
+      commissionPercentage: 15,
+      totalPayments: summary?.totalPayments || 0,
+      totalCommission: summary?.totalCommission || 0,
+      totalNarratorEarnings:
+        summary?.totalNarratorEarnings || 0,
+      transactionCount: summary?.transactionCount || 0,
+    },
   });
 }
