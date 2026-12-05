@@ -1,16 +1,37 @@
-
 import { useState } from "react";
 import {
   Link,
   useNavigate,
   useLocation
 } from "react-router-dom";
+import { apiRequest } from "../utils/api";
 
-import {
-  digestPassword,
-  readAccounts,
-  writeAccounts
-} from "../utils/demoAccounts";
+// Arabic message for each error the server can return
+function loginErrorMessage(err) {
+  const accountStatus = err.details?.accountStatus;
+
+  if (accountStatus === "suspended") {
+    return "هذا الحساب موقوف. يرجى التواصل مع الدعم.";
+  }
+
+  if (accountStatus === "deactivated") {
+    return "هذا الحساب معطّل. يرجى التواصل مع الدعم.";
+  }
+
+  if (accountStatus === "inactive") {
+    return "الحساب لم يُفعّل بعد. يرجى تفعيل الحساب.";
+  }
+
+  if (err.status === 429) {
+    return "تم إيقاف المحاولات مؤقتاً. حاول بعد قليل.";
+  }
+
+  if (err.status === 401) {
+    return "البريد الإلكتروني أو كلمة المرور غير صحيحة.";
+  }
+
+  return "تعذر الاتصال بالخادم. حاول مرة أخرى.";
+}
 
 function Login() {
   const navigate = useNavigate();
@@ -38,92 +59,35 @@ function Login() {
     setPending(true);
 
     try {
-      const accounts = readAccounts();
+      const { user, token } = await apiRequest("/auth/login", {
+        method: "POST",
+        body: { email: email.trim(), password }
+      });
 
-      const index = accounts.findIndex(
-        (account) =>
-          account.email === email.trim().toLowerCase()
-      );
-
-      if (index === -1) {
-        setError("البريد الإلكتروني أو كلمة المرور غير صحيحة.");
-        return;
-      }
-
-      const account = accounts[index];
-
-      if (account.status === "suspended") {
-        setError("هذا الحساب موقوف. يرجى التواصل مع الدعم.");
-        return;
-      }
-
-      if (account.status === "deactivated") {
-        setError("هذا الحساب معطّل. يرجى التواصل مع الدعم.");
-        return;
-      }
-
-      if (!account.active) {
-        setError("الحساب لم يُفعّل بعد. يرجى تفعيل الحساب.");
-        return;
-      }
-
-      if (
-        account.lockedUntil &&
-        Date.now() < account.lockedUntil
-      ) {
-        setError("تم إيقاف المحاولات مؤقتاً. حاول بعد قليل.");
-        return;
-      }
-
-      const hash = await digestPassword(
-        password,
-        account.salt
-      );
-
-      if (hash !== account.hash) {
-        account.failedAttempts =
-          (account.failedAttempts || 0) + 1;
-
-        if (account.failedAttempts >= 5) {
-          account.lockedUntil = Date.now() + 60000;
-          account.failedAttempts = 0;
-        }
-
-        writeAccounts(accounts);
-
-        setError("البريد الإلكتروني أو كلمة المرور غير صحيحة.");
-        return;
-      }
-
-      account.failedAttempts = 0;
-      account.lockedUntil = 0;
-
-      writeAccounts(accounts);
-
-      const session = {
-        name: account.name,
-        email: account.email,
-        role: account.role
-      };
-
+      // Logout removes this item, so the token is removed with it
       sessionStorage.setItem(
         "rawiDemoUser",
-        JSON.stringify(session)
+        JSON.stringify({
+          name: user.fullName,
+          email: user.email,
+          role: user.role,
+          token
+        })
       );
-
+      sessionStorage.setItem("rawiToken", token);
       if (remember) {
         localStorage.setItem(
           "rawiRememberEmail",
-          account.email
+          user.email
         );
       } else {
         localStorage.removeItem("rawiRememberEmail");
       }
 
-      navigate(`/${account.role}/dashboard`);
+      navigate(`/${user.role}/dashboard`);
 
-    } catch {
-      setError("تعذر تسجيل الدخول حالياً.");
+    } catch (err) {
+      setError(loginErrorMessage(err));
     } finally {
       setPending(false);
     }
@@ -280,11 +244,6 @@ function Login() {
             <Link to="/register">
               إنشاء حساب
             </Link>
-          </p>
-
-          <p className="demo-disclaimer">
-            هذه محاكاة للواجهة؛ البيانات محفوظة
-            في هذا المتصفح فقط.
           </p>
 
         </div>
