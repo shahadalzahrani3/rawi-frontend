@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { GENRES } from "../data/narratorData";
 
 function UploadBooks() {
   const [book, setBook] = useState({
@@ -30,9 +31,9 @@ function UploadBooks() {
           setBook((previous) => ({ ...previous, category: event.target.value }))
         }
       >
-        <option>رواية</option>
-        <option>قصة قصيرة</option>
-        <option>سيرة ذاتية</option>
+        {GENRES.map((genre) => (
+          <option key={genre}>{genre}</option>
+        ))}
       </select>
 
       <textarea
@@ -46,7 +47,9 @@ function UploadBooks() {
         placeholder="وصف الكتاب"
       />
 
-      <button className="button" type="submit">رفع المشروع</button>
+      <button className="button" type="submit">
+        رفع المشروع
+      </button>
     </form>
   );
 }

@@ -1,5 +1,17 @@
 import { useState } from "react";
 import initialNarrators from "../data/narrators";
+const STATUS_LABELS = {
+  Pending: "قيد المراجعة",
+  Accepted: "مقبولة",
+  Rejected: "مرفوضة",
+};
+
+function formatYears(years) {
+  if (years === 1) return "سنة واحدة";
+  if (years === 2) return "سنتان";
+  if (years >= 3 && years <= 10) return `${years} سنوات`;
+  return `${years} سنة`;
+}
 
 function Auditions() {
   const [applications, setApplications] = useState(initialNarrators);
@@ -22,15 +34,15 @@ function Auditions() {
 
   return (
     <section className="page-section">
-      <h1>التقديمات</h1>
+      <h1>تجارب الأداء</h1>
 
       <div className="audition-list">
         {applications.map((narrator) => (
           <article className="audition-card" key={narrator.id}>
             <h3>{narrator.name}</h3>
             <p>{narrator.language}</p>
-            <p>{narrator.experience} سنوات</p>
-            <p>الحالة: {narrator.status}</p>
+            <p>{formatYears(narrator.experience)}</p>
+            <p>الحالة: {STATUS_LABELS[narrator.status]}</p>
 
             <div className="audition-sample">
               <h4>نموذج صوتي</h4>
