@@ -1,0 +1,5 @@
+# Installed packages (anyone can recreate them with npm install)
+node_modules/
+
+# Real secrets: never push these to GitHub
+.env
