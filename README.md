@@ -53,6 +53,18 @@ This project was developed as part of SWE363 – Web Engineering, Phase 4 (Front
 
    http://localhost:5173/
 
+6. Run the back-end API (needed for login and all data). Full steps are in **Back-End (Phase 5) → Setup** below. In short:
+
+   ```bash
+   cd server
+   npm install
+   cp .env.example .env   # then add your MongoDB Atlas URI and a JWT_SECRET
+   npm run seed           # optional demo data
+   npm run dev            # API on http://localhost:5001/api
+   ```
+
+   The live API is at https://rawi-api-nbff.onrender.com/api (the first request can take ~50 seconds while the free server wakes up).
+
 ## Main Features
 
 ### Homepage
@@ -111,11 +123,10 @@ The website includes:
 
 ## Current Limitations
 
-This milestone focuses on frontend development.
-
-- Some features use demonstration data.
-- Full backend and database integration are outside the scope of this milestone.
-- Real payment processing is not implemented.
+- File uploads are not stored yet: audio and book files are saved as links (`audioUrl`, `bookFileUrl`), and the demo data uses placeholder paths.
+- Payments are recorded in the database (amount, 15% commission, narrator amount) but no real payment is processed.
+- Account activation returns the activation token in development instead of sending an email.
+- The free Render server sleeps after 15 minutes without traffic, so the first request can be slow.
 
 ## Course Information
 
@@ -200,6 +211,7 @@ server/
 | `NODE_ENV` | No | `development` | `production` hides error details from responses |
 | `JWT_SECRET` | Yes | `<random text, 32+ characters>` | Signs login and activation tokens |
 | `JWT_EXPIRES_IN` | No | `1d` | How long a login lasts |
+
 ### Demo accounts (after `npm run seed`)
 All demo accounts use the password `Rawi@1234`.
 
@@ -401,3 +413,111 @@ All routes need the header `Authorization: Bearer <token>`.
 **Errors:** 400 invalid or missing data · 401 not logged in · 403 wrong role or not the owner · 404 not found · 409 not allowed in the current status
 
 **Front-end setup:** create `.env.local` in the root folder with `VITE_API_URL=http://localhost:5001/api`.
+
+#### Admin (Member 4 - Raghad Murayh)
+All routes need `Authorization: Bearer <token>` from an **admin** account.
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/admin/users` | List users (`?role=`, `?status=`) |
+| PATCH | `/admin/users/:id/status` | Activate or suspend a user |
+| GET | `/admin/projects` | List all projects (`?status=`) |
+| PATCH | `/admin/projects/:id/review` | Approve or reject a pending project |
+| PATCH | `/admin/projects/:id/visibility` | Show or hide a project listing |
+
+**Request bodies**
+```json
+{ "status": "suspended" }
+{ "decision": "rejected", "rejectionReason": "Passage is missing" }
+{ "visible": false }
+```
+**Errors:** 400 invalid value or missing rejection reason · 403 not an admin / cannot suspend an admin · 404 not found · 409 project is not pending
+
+#### Auditions (Member 4 - Raghad Murayh)
+All routes need `Authorization: Bearer <token>`.
+
+| Method | Endpoint | Role | Description |
+| --- | --- | --- | --- |
+| POST | `/auditions` | Narrator | Submit an audition for an approved, visible project |
+| GET | `/auditions/mine` | Narrator | List own auditions and their status |
+| GET | `/auditions/received` | Author | List auditions for own projects |
+| PATCH | `/auditions/:id/status` | Author (project owner) | Accept or reject. Accepting selects the narrator, sets the project to `in-progress` and rejects the other pending auditions |
+
+**Example request: `POST /auditions`**
+```json
+{ "project": "<projectId>", "audioUrl": "/uploads/auditions/my-take.mp3", "note": "Happy to match the warm tone." }
+```
+**Response 201**
+```json
+{ "status": "success", "data": { "audition": { "_id": "...", "project": "...", "status": "pending" } } }
+```
+**`PATCH /auditions/:id/status` body:** `{ "status": "accepted" }` or `{ "status": "rejected" }`
+
+**Errors:** 400 missing fields or invalid status · 403 not the project owner · 404 not found · 409 project not open, already auditioned, or already reviewed
+
+#### Voice samples (Member 4 - Raghad Murayh)
+All routes need `Authorization: Bearer <token>`.
+
+| Method | Endpoint | Role | Description |
+| --- | --- | --- | --- |
+| POST | `/voice-samples` | Narrator | Add a sample to own profile |
+| GET | `/voice-samples/mine` | Narrator | List own samples |
+| GET | `/voice-samples/narrator/:narratorId` | Logged in | List a narrator's samples (authors listening before choosing) |
+| DELETE | `/voice-samples/:id` | Narrator (owner) | Delete a sample (returns 204) |
+
+**Example request: `POST /voice-samples`**
+```json
+{ "title": "Novel excerpt (MSA)", "audioUrl": "/uploads/samples/excerpt.mp3", "durationSeconds": 75, "primary": true }
+```
+**Errors:** 400 missing title or audioUrl · 403 not the owner · 404 not found
+
+#### Deliveries (Member 4 - Raghad Murayh)
+All routes need `Authorization: Bearer <token>`.
+
+| Method | Endpoint | Role | Description |
+| --- | --- | --- | --- |
+| POST | `/deliveries/recordings` | Narrator (selected) | Upload or replace a chapter recording for an in-progress project |
+| GET | `/deliveries/mine` | Narrator | List own deliveries |
+| PATCH | `/deliveries/:id/submit` | Narrator (owner) | Submit the recordings to the author |
+| GET | `/deliveries/received` | Author | List deliveries for own projects |
+| PATCH | `/deliveries/:id/review` | Author (owner) | Complete, request changes, or decline. `completed` also completes the project |
+
+**Example request: `POST /deliveries/recordings`**
+```json
+{ "project": "<projectId>", "chapter": 1, "audioUrl": "/uploads/recordings/ch1.mp3" }
+```
+**`PATCH /deliveries/:id/review` body**
+```json
+{ "status": "changes-requested", "authorComment": "Please re-record chapter 2 more slowly." }
+```
+**Errors:** 400 missing fields, invalid chapter or status, no recordings yet · 403 not the selected narrator / not the owner · 404 not found · 409 project not in progress or delivery not in the right status
+
+#### Payments (Member 4 - Raghad Murayh)
+All routes need `Authorization: Bearer <token>`.
+
+| Method | Endpoint | Role | Description |
+| --- | --- | --- | --- |
+| POST | `/payments` | Author (project owner) | Create the payment for a project with a selected narrator. The 15% commission and narrator amount are calculated automatically |
+| GET | `/payments/mine` | Author, Narrator | List own payments |
+| GET | `/payments/:id` | Payment's author or narrator | View one payment |
+
+**Example request: `POST /payments`**
+```json
+{ "project": "<projectId>", "amount": 2000 }
+```
+**Response 201** (shortened)
+```json
+{ "status": "success", "data": { "payment": { "amount": 2000, "commissionRate": 0.15, "commission": 300, "narratorAmount": 1700, "status": "pending" } } }
+```
+**Errors:** 400 invalid amount · 403 not the owner · 404 not found · 409 no selected narrator or payment already exists
+
+#### Notifications (Member 4 - Raghad Murayh)
+All routes need `Authorization: Bearer <token>`. Users only see their own notifications.
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/notifications` | List own notifications |
+| PATCH | `/notifications/:id/read` | Mark one as read |
+| DELETE | `/notifications/:id` | Delete one (returns 204) |
+
+**Errors:** 403 not your notification · 404 not found
