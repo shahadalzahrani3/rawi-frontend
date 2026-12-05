@@ -7,6 +7,7 @@ import {
   Outlet
 } from "react-router-dom";
 
+
 // Shahad - Homepage and Authentication
 import Navbar from "./components/Navbar";
 import Home from "./pages/Home";
@@ -52,6 +53,7 @@ import ProjectWork from "./pagesStructure/pages/narrator/ProjectWork";
 import Payments from "./pagesStructure/pages/narrator/Payments";
 
 import "./App.css";
+import RequireRole from "./pagesStructure/components/RequireRole";
 
 // Layout for public pages
 function PublicLayout() {
@@ -110,7 +112,13 @@ function App() {
         </Route>
 
         {/* Author Pages */}
-        <Route element={<AuthorLayout />}>
+        <Route
+          element={
+            <RequireRole role="author">
+              <AuthorLayout />
+            </RequireRole>
+          }
+        >
           <Route
             path="/author/dashboard"
             element={<AuthorDashboard />}
