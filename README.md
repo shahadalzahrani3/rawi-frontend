@@ -198,7 +198,8 @@ server/
 | `MONGODB_URI` | Yes | `mongodb+srv://<user>:<password>@<cluster>.mongodb.net/rawi?retryWrites=true&w=majority` | MongoDB Atlas connection string |
 | `CLIENT_URL` | No | `http://localhost:5173` | Front-end address allowed by CORS |
 | `NODE_ENV` | No | `development` | `production` hides error details from responses |
-
+| `JWT_SECRET` | Yes | `<random text, 32+ characters>` | Signs login and activation tokens |
+| `JWT_EXPIRES_IN` | No | `1d` | How long a login lasts |
 ### Demo accounts (after `npm run seed`)
 All demo accounts use the password `Rawi@1234`.
 
@@ -275,3 +276,62 @@ Base URL (local): `http://localhost:5001/api`
 ```
 **Errors:** 400 missing fields · 401 not logged in · 403 not an author
 -->
+#### Authentication (Member 2 - Shahad Alzahrani)
+| Method | Endpoint | Auth | Description |
+| --- | --- | --- | --- |
+| POST | `/auth/register` | No | Create an author or narrator account (starts inactive) |
+| POST | `/auth/activate` | No | Activate the account with the activation token |
+| POST | `/auth/login` | No | Log in and get a token |
+| GET | `/auth/me` | Logged in | Get the current user |
+
+Generate `JWT_SECRET` with:
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+**POST `/auth/register` request**
+```json
+{ "fullName": "Sara Test", "email": "sara.test@example.com", "phone": "0551234567", "password": "Passw0rd1", "role": "author" }
+```
+**Response 201** (`activationToken` is returned in development only, because there is no email service yet)
+```json
+{ "status": "success", "data": { "user": { "id": "...", "fullName": "Sara Test", "email": "sara.test@example.com", "phone": "0551234567", "role": "author" }, "activationToken": "..." } }
+```
+**Errors:** 400 missing or invalid fields · 409 email already registered
+
+**POST `/auth/activate` request**
+```json
+{ "token": "<activationToken>" }
+```
+**Response 200**
+```json
+{ "status": "success", "data": { "message": "Account activated" } }
+```
+**Errors:** 400 token missing, invalid, expired or already used
+
+**POST `/auth/login` request**
+```json
+{ "email": "sara.test@example.com", "password": "Passw0rd1" }
+```
+**Response 200**
+```json
+{ "status": "success", "data": { "token": "...", "user": { "id": "...", "fullName": "Sara Test", "email": "sara.test@example.com", "phone": "0551234567", "role": "author" } } }
+```
+**Errors:** 400 missing fields · 401 wrong email or password · 403 account inactive, suspended or deactivated · 429 too many attempts (5 wrong passwords lock the account for 1 minute)
+
+**GET `/auth/me`** with header `Authorization: Bearer <token>`
+
+**Response 200**
+```json
+{ "status": "success", "data": { "user": { "id": "...", "fullName": "Sara Test", "email": "sara.test@example.com", "phone": "0551234567", "role": "author" } } }
+```
+**Errors:** 401 no token or invalid token · 403 account not active
+
+**Protecting other routes (for the team)**
+```js
+import { requireAuth, requireRole } from "../middleware/auth.middleware.js";
+
+router.post("/", requireAuth, requireRole("author"), createProject);
+```
+In the controller, `req.user` is the logged-in user.
+
