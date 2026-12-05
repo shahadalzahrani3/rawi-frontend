@@ -218,6 +218,46 @@ All demo accounts use the password `Rawi@1234`.
 | `MONGODB_URI is missing` | You did not create `.env` (step 3). |
 | `Cannot GET /` | Normal: the API has no page at `/`. Use `/api/...` routes. |
 
+### Deployment (Phase 6)
+
+| Part | Where | URL |
+| --- | --- | --- |
+| Back-end API | Render (free web service) | https://rawi-api-nbff.onrender.com/api |
+| Health check | Render | https://rawi-api-nbff.onrender.com/api/health |
+| Database | MongoDB Atlas (M0 cluster), database `rawi_prod` | — |
+
+> **Note:** the back-end is on Render's free plan, which sleeps after 15 minutes without traffic. The **first request can take about 50 seconds** while it wakes up; after that it responds normally.
+
+#### How the back-end is deployed
+1. Render → **New Web Service** → connected to this GitHub repository, branch `main`.
+2. Settings: **Root Directory** `server`, **Build Command** `npm install`, **Start Command** `npm start`, Node 20+ (from `engines` in `server/package.json`), region Frankfurt.
+3. **Health Check Path** `/api/health`: Render only marks a deploy "Live" if this returns 200 (server running **and** database connected).
+4. Environment variables are set in Render → **Environment** (never in the code). Render sets `PORT` itself.
+5. To redeploy after new changes are merged into `main`: Render → **Manual Deploy** → **Deploy latest commit**.
+
+#### Production database
+- Separate database **`rawi_prod`** on the same Atlas cluster, so local testing (`rawi`) never touches live data.
+- Separate database user **`rawi_prod`** used only by Render; each developer has their own user for local work.
+- Atlas **Network Access** allows `0.0.0.0/0` because Render's free plan has no fixed IP; access is still protected by the username/password and TLS.
+- Demo data was loaded once with `npm run seed`, pointing `MONGODB_URI` at the production database for that command only.
+
+#### Production environment variables (Render)
+| Variable | Value in production |
+| --- | --- |
+| `MONGODB_URI` | Atlas connection string for user `rawi_prod`, database `rawi_prod` (secret) |
+| `NODE_ENV` | `production` |
+| `CLIENT_URL` | Allowed front-end address(es), comma-separated |
+| `JWT_SECRET` | Random 96-character secret, different from development (secret) |
+| `JWT_EXPIRES_IN` | `1d` |
+
+#### Security
+- **HTTPS** everywhere: Render provides the TLS certificate; the app uses `trust proxy` so Express knows requests came over HTTPS.
+- **helmet** adds secure HTTP headers and hides `X-Powered-By`.
+- **CORS** only allows the front-end URLs in `CLIENT_URL`.
+- **Secrets** live only in `.env` (git-ignored) locally and in Render's Environment settings in production; none are in the repository.
+- **Errors**: in production the error handler hides stack traces and internal messages.
+- Request bodies are limited to 1 MB.
+
 ### Database models
 | Model | Collection | What it stores | Main requirements |
 | --- | --- | --- | --- |
