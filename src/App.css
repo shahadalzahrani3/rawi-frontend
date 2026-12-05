@@ -1317,3 +1317,37 @@ select:focus-visible {
     display: none;
   }
 }
+/* ---------- Admin Details Modal ---------- */
+
+.admin-details-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.admin-details-modal {
+  width: min(100%, 500px);
+  padding: 30px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  text-align: right;
+}
+
+.admin-details-modal h2 {
+  margin: 0 0 24px;
+}
+
+.admin-details-modal p {
+  margin: 0;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-details-modal .button {
+  margin-top: 20px;
+}

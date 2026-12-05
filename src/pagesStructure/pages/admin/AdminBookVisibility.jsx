@@ -27,9 +27,15 @@ const initialBooks = [
 function AdminBookVisibility() {
   const [books, setBooks] = useState(initialBooks);
 
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("الكل");
+
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [appliedStatus, setAppliedStatus] = useState("الكل");
+
   function toggleVisibility(id) {
-    setBooks(
-      books.map((book) =>
+    setBooks((currentBooks) =>
+      currentBooks.map((book) =>
         book.id === id
           ? {
               ...book,
@@ -41,6 +47,23 @@ function AdminBookVisibility() {
     );
   }
 
+  function handleFilter() {
+    setAppliedSearch(search.trim());
+    setAppliedStatus(status);
+  }
+
+  const filteredBooks = books.filter((book) => {
+    const matchesSearch =
+      book.title.includes(appliedSearch) ||
+      book.author.includes(appliedSearch);
+
+    const matchesStatus =
+      appliedStatus === "الكل" ||
+      book.visibility === appliedStatus;
+
+    return matchesSearch && matchesStatus;
+  });
+
   return (
     <section className="page-section">
       <h1>ظهور إعلانات الكتب</h1>
@@ -49,15 +72,24 @@ function AdminBookVisibility() {
         className="books-search"
         type="search"
         placeholder="بحث في السجلات..."
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
       />
 
-      <select defaultValue="الكل">
+      <select
+        value={status}
+        onChange={(event) => setStatus(event.target.value)}
+      >
         <option value="الكل">كل الحالات</option>
         <option value="ظاهر">ظاهر</option>
         <option value="مخفي">مخفي</option>
       </select>
 
-      <button className="button" type="button">
+      <button
+        className="button"
+        type="button"
+        onClick={handleFilter}
+      >
         تصفية
       </button>
 
@@ -74,7 +106,7 @@ function AdminBookVisibility() {
           </thead>
 
           <tbody>
-            {books.map((book) => (
+            {filteredBooks.map((book) => (
               <tr key={book.id}>
                 <td>{book.title}</td>
                 <td>{book.author}</td>
@@ -94,10 +126,19 @@ function AdminBookVisibility() {
                 </td>
               </tr>
             ))}
+
+            {filteredBooks.length === 0 && (
+              <tr>
+                <td colSpan="5">
+                  لا توجد نتائج مطابقة
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
     </section>
   );
 }
+
 export default AdminBookVisibility;

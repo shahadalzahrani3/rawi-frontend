@@ -4,9 +4,15 @@ import initialUsers from "../../data/users";
 function AdminUsers() {
   const [users, setUsers] = useState(initialUsers);
 
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("الكل");
+
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [appliedStatus, setAppliedStatus] = useState("الكل");
+
   function toggleStatus(id) {
-    setUsers(
-      users.map((user) =>
+    setUsers((currentUsers) =>
+      currentUsers.map((user) =>
         user.id === id
           ? {
               ...user,
@@ -16,24 +22,53 @@ function AdminUsers() {
       )
     );
   }
+
+  function handleFilter() {
+    setAppliedSearch(search.trim());
+    setAppliedStatus(status);
+  }
+
+  const filteredUsers = users.filter((user) => {
+    const matchesSearch =
+      user.name.includes(appliedSearch) ||
+      user.email.includes(appliedSearch);
+
+    const matchesStatus =
+      appliedStatus === "الكل" ||
+      user.status === appliedStatus;
+
+    return matchesSearch && matchesStatus;
+  });
+
   return (
     <section className="page-section">
       <h1>حسابات المستخدمين</h1>
+
       <input
         className="books-search"
         type="search"
         placeholder="ابحث عن مستخدم بالاسم..."
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
       />
 
-      <select defaultValue="الكل">
+      <select
+        value={status}
+        onChange={(event) => setStatus(event.target.value)}
+      >
         <option value="الكل">كل الحالات</option>
         <option value="نشط">نشط</option>
         <option value="معلق">معلق</option>
       </select>
 
-      <button className="button" type="button">
+      <button
+        className="button"
+        type="button"
+        onClick={handleFilter}
+      >
         تصفية
       </button>
+
       <div className="books-table-wrap">
         <table className="books-table">
           <thead>
@@ -47,12 +82,13 @@ function AdminUsers() {
           </thead>
 
           <tbody>
-            {users.map((user) => (
+            {filteredUsers.map((user) => (
               <tr key={user.id}>
                 <td>{user.name}</td>
                 <td>{user.role}</td>
                 <td>{user.email}</td>
                 <td>{user.status}</td>
+
                 <td>
                   <button
                     className="button button-secondary"
@@ -66,6 +102,14 @@ function AdminUsers() {
                 </td>
               </tr>
             ))}
+
+            {filteredUsers.length === 0 && (
+              <tr>
+                <td colSpan="5">
+                  لا توجد نتائج مطابقة
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
