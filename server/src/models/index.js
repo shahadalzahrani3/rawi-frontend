@@ -1,0 +1,9 @@
+// One place to import every model from:
+// import { User, Project } from "../models/index.js";
+export { default as User } from "./User.js";
+export { default as Project } from "./Project.js";
+export { default as Audition } from "./Audition.js";
+export { default as VoiceSample } from "./VoiceSample.js";
+export { default as Delivery } from "./Delivery.js";
+export { default as Payment } from "./Payment.js";
+export { default as Notification } from "./Notification.js";
