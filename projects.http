@@ -1,0 +1,55 @@
+@api = http://localhost:5001/api
+
+### Log in (run this first)
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "author@rawi.test", "password": "Rawi@1234" }
+
+### 1. Create (expect 201)
+# @name create
+@token = {{login.response.body.$.data.token}}
+POST {{api}}/projects
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "title": "Test book", "description": "A short test", "genre": "رواية", "budget": 1000 }
+
+### 2. My books (200)
+@id = {{create.response.body.$.data.project._id}}
+GET {{api}}/projects/mine
+Authorization: Bearer {{token}}
+
+### 3. One book (200)
+GET {{api}}/projects/{{id}}
+Authorization: Bearer {{token}}
+
+### 4. Edit (200)
+PUT {{api}}/projects/{{id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "budget": 1500 }
+
+### 5. Submit (200, pending)
+PATCH {{api}}/projects/{{id}}/submit
+Authorization: Bearer {{token}}
+
+### 6. Delete (204)
+DELETE {{api}}/projects/{{id}}
+Authorization: Bearer {{token}}
+
+### 7. Empty body (400)
+POST {{api}}/projects
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### 8. Bad ID (400)
+GET {{api}}/projects/abc
+Authorization: Bearer {{token}}
+
+### 9. Not logged in (401)
+GET {{api}}/projects/mine
