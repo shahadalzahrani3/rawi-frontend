@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useNarrator } from "../../context/NarratorContext";
-import { SAMPLE_MAX_MB, findProject } from "../../data/narratorData";
+import { SAMPLE_MAX_MB } from "../../data/narratorData";
 import PageHeader from "../../components/PageHeader";
 import StatusBadge from "../../components/StatusBadge";
 import AudioFileInput from "../../components/AudioFileInput";
@@ -10,7 +10,7 @@ import { AUDITION_STATUS, formatDate, formatMoney } from "../../utils/narratorHe
 
 function ProjectDetails() {
   const { projectId } = useParams();
-  const { state, submitAudition } = useNarrator();
+  const { state, findProject, submitAudition } = useNarrator();
 
   const [mode, setMode] = useState("upload");
   const [files, setFiles] = useState([]);
@@ -19,9 +19,18 @@ function ProjectDetails() {
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [sending, setSending] = useState(false);
 
   const project = findProject(projectId);
   const existing = state.auditions.find((a) => a.projectId === projectId);
+
+  if (state.loading) {
+    return (
+      <div className="nr-card nr-empty-card">
+        <p className="nr-empty">جارٍ تحميل المشروع...</p>
+      </div>
+    );
+  }
 
   if (!project || !project.approved || (!project.open && !existing)) {
     return (
@@ -35,7 +44,7 @@ function ProjectDetails() {
 
   const audioFile = mode === "upload" ? files[0] : recorded;
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     if (!project.open) {
@@ -51,9 +60,17 @@ function ProjectDetails() {
       return;
     }
 
-    submitAudition(project.id, audioFile, note.trim());
-    setSubmitted(true);
-    setError("");
+    // POST /auditions, the server checks the project is open and that we didn't apply before
+    setSending(true);
+    try {
+      await submitAudition(project, audioFile, note.trim());
+      setSubmitted(true);
+      setError("");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSending(false);
+    }
   };
 
   const switchMode = (next) => {
@@ -79,7 +96,7 @@ function ProjectDetails() {
               <div><dt>متطلبات السرد</dt><dd>{project.voiceStyle}</dd></div>
               <div><dt>صوت الراوي</dt><dd>{project.gender}</dd></div>
               <div><dt>الفصول</dt><dd>{project.chapters}</dd></div>
-              <div><dt>المدة</dt><dd>{project.hours} ساعات</dd></div>
+              <div><dt>المدة</dt><dd>{project.hours === "—" ? "—" : `${project.hours} ساعات`}</dd></div>
               <div><dt>الميزانية</dt><dd>{formatMoney(project.fee)}</dd></div>
             </dl>
             <p className="nr-muted nr-deadline">آخر موعد: {formatDate(project.deadline)}</p>
@@ -101,7 +118,7 @@ function ProjectDetails() {
                 <p className="form-success" role="status">تم إرسال تجربة الأداء بنجاح. حالتها: قيد المراجعة.</p>
               )}
               <p className="nr-text">
-                أُرسلت في {formatDate(existing?.submittedAt)}.
+                أُرسلت في {formatDate(existing?.submittedAt || new Date())}.
               </p>
               <Link className="button button-dark nr-full" to="/narrator/auditions">متابعة حالة التجربة</Link>
             </>
@@ -137,7 +154,9 @@ function ProjectDetails() {
 
               {error && <p className="form-error" role="alert">{error}</p>}
 
-              <button className="button button-dark nr-full" type="submit">إرسال التجربة</button>
+              <button className="button button-dark nr-full" type="submit" disabled={sending}>
+                {sending ? "جارٍ الإرسال..." : "إرسال التجربة"}
+              </button>
             </form>
           )}
         </aside>
