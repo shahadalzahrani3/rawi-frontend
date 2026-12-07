@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
+import rateLimit from "express-rate-limit";
 import routes from "./routes/index.js";
 import notFound from "./middleware/notFound.js";
 import errorHandler from "./middleware/errorHandler.js";
@@ -32,6 +33,28 @@ app.use(
 );
 
 app.use(express.json({ limit: "1mb" }));
+
+// Rate limiting (per IP address, uses "trust proxy" above to get the real IP)
+// 1. Login and register: stops password guessing and spam accounts
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  limit: 30,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { status: "error", message: "Too many attempts, please try again in 15 minutes" }
+});
+
+// 2. The whole API: stops one client from flooding the server
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 500,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { status: "error", message: "Too many requests, please slow down" }
+});
+
+app.use("/api/auth", authLimiter);
+app.use("/api", apiLimiter);
 
 app.use("/api", routes);
 

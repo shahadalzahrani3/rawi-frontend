@@ -234,11 +234,12 @@ All demo accounts use the password `Rawi@1234`.
 
 | Part | Where | URL |
 | --- | --- | --- |
+| Front-end | Vercel | https://rawi-frontend.vercel.app |
 | Back-end API | Render (free web service) | https://rawi-api-nbff.onrender.com/api |
 | Health check | Render | https://rawi-api-nbff.onrender.com/api/health |
 | Database | MongoDB Atlas (M0 cluster), database `rawi_prod` | — |
 
-> **Note:** the back-end is on Render's free plan, which sleeps after 15 minutes without traffic. The **first request can take about 50 seconds** while it wakes up; after that it responds normally.
+> **Note:** the back-end is on Render's free plan, which sleeps after 15 minutes without traffic. To prevent this, an **UptimeRobot** monitor calls `/api/health` every 5 minutes, which keeps the API awake and alerts us if it goes down. If the monitor is ever paused, the first request can take about 50 seconds while the server wakes up.
 
 #### How the back-end is deployed
 1. Render → **New Web Service** → connected to this GitHub repository, branch `main`.
@@ -246,6 +247,14 @@ All demo accounts use the password `Rawi@1234`.
 3. **Health Check Path** `/api/health`: Render only marks a deploy "Live" if this returns 200 (server running **and** database connected).
 4. Environment variables are set in Render → **Environment** (never in the code). Render sets `PORT` itself.
 5. To redeploy after new changes are merged into `main`: Render → **Manual Deploy** → **Deploy latest commit**.
+#### How the front-end is deployed
+1. Vercel → **Add New Project** → this GitHub repository, branch `main`, framework **Vite** (build `npm run build`, output `dist`).
+2. `vercel.json` sends every path to `index.html`, so refreshing a page like `/narrator/projects` works.
+3. Environment variable on Vercel: `VITE_API_URL` = `https://rawi-api-nbff.onrender.com/api`. Locally the front-end falls back to `http://localhost:5001/api`.
+4. The Vercel address is added to the back-end's `CLIENT_URL`, so CORS allows it. Every merge into `main` redeploys the front-end automatically.
+
+#### Live flow
+Front-end (Vercel, HTTPS) → API (Render, HTTPS) → MongoDB Atlas (`rawi_prod`). Log in with any demo account above to try it.
 
 #### Production database
 - Separate database **`rawi_prod`** on the same Atlas cluster, so local testing (`rawi`) never touches live data.
@@ -261,6 +270,7 @@ All demo accounts use the password `Rawi@1234`.
 | `CLIENT_URL` | Allowed front-end address(es), comma-separated |
 | `JWT_SECRET` | Random 96-character secret, different from development (secret) |
 | `JWT_EXPIRES_IN` | `1d` |
+| `VITE_API_URL` (Vercel, front-end) | `https://rawi-api-nbff.onrender.com/api` |
 
 #### Security
 - **HTTPS** everywhere: Render provides the TLS certificate; the app uses `trust proxy` so Express knows requests came over HTTPS.
@@ -269,6 +279,7 @@ All demo accounts use the password `Rawi@1234`.
 - **Secrets** live only in `.env` (git-ignored) locally and in Render's Environment settings in production; none are in the repository.
 - **Errors**: in production the error handler hides stack traces and internal messages.
 - Request bodies are limited to 1 MB.
+- **Rate limiting**: 30 login/register requests per 15 minutes per IP (on top of the 5-wrong-password account lock), and 500 API requests per 15 minutes per IP.
 
 ### Database models
 | Model | Collection | What it stores | Main requirements |
