@@ -20,7 +20,9 @@ function VoiceSamples() {
 
   const limitReached = state.samples.length >= MAX_SAMPLES;
 
-  const handleSubmit = (event) => {
+  const [sending, setSending] = useState(false);
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     if (limitReached) {
@@ -36,12 +38,31 @@ function VoiceSamples() {
       return;
     }
 
-    addSample(title.trim(), files[0]);
-    setTitle("");
-    setFiles([]);
-    setError("");
-    setShowForm(false);
-    setMessage("تم رفع العينة الصوتية بنجاح.");
+    // POST /voice-samples
+    setSending(true);
+    try {
+      await addSample(title.trim(), files[0], state.samples.length === 0);
+      setTitle("");
+      setFiles([]);
+      setError("");
+      setShowForm(false);
+      setMessage("تم رفع العينة الصوتية بنجاح.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  // DELETE /voice-samples/:id
+  const handleRemove = async (id) => {
+    try {
+      await removeSample(id);
+      setMessage("تم حذف العينة.");
+    } catch (err) {
+      setMessage(err.message);
+    }
+    setConfirmId(null);
   };
 
   return (
@@ -89,8 +110,8 @@ function VoiceSamples() {
           {error && <p className="form-error" role="alert">{error}</p>}
 
           <div className="nr-actions">
-            <button className="button button-dark" type="submit" disabled={limitReached}>
-              رفع العينة
+            <button className="button button-dark" type="submit" disabled={limitReached || sending}>
+              {sending ? "جارٍ الرفع..." : "رفع العينة"}
             </button>
             <small className="nr-muted">
               {state.samples.length} من {MAX_SAMPLES} عينات
@@ -99,7 +120,11 @@ function VoiceSamples() {
         </form>
       )}
 
-      {state.samples.length === 0 ? (
+      {state.loading ? (
+        <div className="nr-card nr-empty-card">
+          <p className="nr-empty">جارٍ تحميل العينات...</p>
+        </div>
+      ) : state.samples.length === 0 ? (
         <div className="nr-card nr-empty-card">
           <p className="nr-empty">لم ترفع أي عينة بعد. العينات تساعد المؤلفين على اختيارك.</p>
         </div>
@@ -113,7 +138,8 @@ function VoiceSamples() {
                 </span>
                 <h3>{sample.title}</h3>
                 <p className="nr-muted">
-                  {sample.fileName.split(".").pop().toUpperCase()} · {formatSize(sample.size)} · رُفعت في {formatDate(sample.uploadedAt)}
+                  {sample.fileName.split(".").pop().toUpperCase()}
+                  {sample.size ? ` · ${formatSize(sample.size)}` : ""} · رُفعت في {formatDate(sample.uploadedAt)}
                 </p>
               </div>
 
@@ -126,10 +152,7 @@ function VoiceSamples() {
                     <button
                       type="button"
                       className="nr-text-button nr-danger"
-                      onClick={() => {
-                        removeSample(sample.id);
-                        setConfirmId(null);
-                      }}
+                      onClick={() => handleRemove(sample.id)}
                     >
                       نعم
                     </button>

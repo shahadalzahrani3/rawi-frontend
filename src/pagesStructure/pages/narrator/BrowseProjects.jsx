@@ -1,12 +1,13 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { useNarrator } from "../../context/NarratorContext";
-import { DIALECTS, GENRES, VOICE_STYLES, projects } from "../../data/narratorData";
+import { DIALECTS, GENRES, VOICE_STYLES } from "../../data/narratorData";
 import PageHeader from "../../components/PageHeader";
 import { formatDate, formatMoney } from "../../utils/narratorHelpers";
 
 const SORTS = {
-  newest: { label: "الأحدث", compare: (a, b) => b.postedAt.localeCompare(a.postedAt) },
-  deadline: { label: "أقرب موعد", compare: (a, b) => a.deadline.localeCompare(b.deadline) },
+  newest: { label: "الأحدث", compare: (a, b) => (b.postedAt || "").localeCompare(a.postedAt || "") },
+  // projects with no deadline go to the end
+  deadline: { label: "أقرب موعد", compare: (a, b) => (a.deadline || "9999").localeCompare(b.deadline || "9999") },
   budget: { label: "الأعلى ميزانية", compare: (a, b) => b.fee - a.fee }
 };
 
@@ -28,7 +29,8 @@ function BrowseProjects() {
   };
 
   const appliedIds = new Set(state.auditions.map((a) => a.projectId));
-  const available = projects.filter((p) => p.approved && p.open);
+  // state.projects comes from GET /projects (only approved and visible projects)
+  const available = state.projects.filter((p) => p.approved && p.open);
 
   const term = query.trim().toLowerCase();
   const results = available
@@ -89,7 +91,17 @@ function BrowseProjects() {
         {results.length} مشروع متاح
       </p>
 
-      {results.length === 0 ? (
+      {state.loadError && (
+        <p className="form-error nr-page-alert" role="alert">
+          تعذر تحميل المشاريع: {state.loadError}
+        </p>
+      )}
+
+      {state.loading ? (
+        <div className="nr-card nr-empty-card">
+          <p className="nr-empty">جارٍ تحميل المشاريع...</p>
+        </div>
+      ) : results.length === 0 ? (
         <div className="nr-card nr-empty-card">
           <p className="nr-empty">
             {available.length === 0
@@ -119,7 +131,7 @@ function BrowseProjects() {
 
               <dl className="nr-meta">
                 <div><dt>اللهجة</dt><dd>{project.dialect}</dd></div>
-                <div><dt>المدة</dt><dd>{project.hours} ساعات</dd></div>
+                <div><dt>المدة</dt><dd>{project.hours === "—" ? "—" : `${project.hours} ساعات`}</dd></div>
                 <div><dt>الميزانية</dt><dd>{formatMoney(project.fee)}</dd></div>
               </dl>
               <p className="nr-muted nr-deadline">آخر موعد: {formatDate(project.deadline)}</p>
