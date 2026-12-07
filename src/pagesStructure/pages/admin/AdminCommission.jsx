@@ -1,61 +1,74 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { apiRequest } from "../../../api/client";
 
 function AdminCommission() {
-  const [commission, setCommission] = useState(15);
-  const [newCommission, setNewCommission] = useState("15");
+  const [summary, setSummary] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  function saveCommission() {
-    setCommission(newCommission);
-  }
+  useEffect(() => {
+    async function loadCommission() {
+      try {
+        setLoading(true);
+        setError("");
 
-  function handleCommissionChange(event) {
-    const value = event.target.value;
-
-    if (/^\d*$/.test(value)) {
-      setNewCommission(value);
+        const data = await apiRequest("/admin/commission");
+        setSummary(data);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
     }
+
+    loadCommission();
+  }, []);
+
+  if (loading) {
+    return (
+      <section className="page-section">
+        <h1>عمولة المنصة</h1>
+        <p>جاري تحميل بيانات العمولة...</p>
+      </section>
+    );
   }
 
   return (
     <section className="page-section">
       <h1>عمولة المنصة</h1>
 
-      <div className="commission-layout">
-        <article className="dashboard-card">
-          <h2>العمولة الحالية</h2>
-          <p>{commission}%</p>
-        </article>
+      {error && <p className="form-error">{error}</p>}
 
-        <article className="upload-form">
-          <h2>تعديل العمولة</h2>
+      {summary && (
+        <div className="dashboard-grid">
+          <article className="dashboard-card">
+            <h2>نسبة العمولة</h2>
+            <p>{summary.commissionPercentage}%</p>
+          </article>
 
-          <label>نسبة العمولة الجديدة (%)</label>
+          <article className="dashboard-card">
+            <h2>إجمالي المدفوعات</h2>
+            <p>{summary.totalPayments} ر.س</p>
+          </article>
 
-          <input
-            type="text"
-            inputMode="numeric"
-            value={newCommission}
-            onChange={handleCommissionChange}
-          />
+          <article className="dashboard-card">
+            <h2>إجمالي عمولة المنصة</h2>
+            <p>{summary.totalCommission} ر.س</p>
+          </article>
 
-          <label>سبب التعديل</label>
+          <article className="dashboard-card">
+            <h2>إجمالي مستحقات الرواة</h2>
+            <p>{summary.totalNarratorEarnings} ر.س</p>
+          </article>
 
-          <textarea placeholder="اكتب سبب التعديل..." />
-
-          <p>
-            لن يؤثر التعديل في العقود والمدفوعات الحالية.
-          </p>
-
-          <button
-            className="button"
-            type="button"
-            onClick={saveCommission}
-          >
-            حفظ التغييرات
-          </button>
-        </article>
-      </div>
+          <article className="dashboard-card">
+            <h2>عدد العمليات المدفوعة</h2>
+            <p>{summary.transactionCount}</p>
+          </article>
+        </div>
+      )}
     </section>
   );
 }
+
 export default AdminCommission;

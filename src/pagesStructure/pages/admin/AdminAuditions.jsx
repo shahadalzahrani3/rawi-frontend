@@ -1,54 +1,62 @@
-import { useState } from "react";
-
-const auditions = [
-  {
-    id: 1,
-    narrator: "عمر الحربي",
-    project: "ظلال النخيل",
-    submitted: "18 مايو",
-    status: "مقبولة",
-  },
-  {
-    id: 2,
-    narrator: "ليان منصور",
-    project: "ظلال النخيل",
-    submitted: "17 مايو",
-    status: "غير مختارة",
-  },
-  {
-    id: 3,
-    narrator: "خالد المصري",
-    project: "مرافئ بعيدة",
-    submitted: "15 مايو",
-    status: "قيد المراجعة",
-  },
-];
+import { useEffect, useState } from "react";
+import { apiRequest } from "../../../api/client";
 
 function AdminAuditions() {
+  const [auditions, setAuditions] = useState([]);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("الكل");
+  const [status, setStatus] = useState("all");
 
   const [appliedSearch, setAppliedSearch] = useState("");
-  const [appliedStatus, setAppliedStatus] = useState("الكل");
+  const [appliedStatus, setAppliedStatus] = useState("all");
 
   const [selectedAudition, setSelectedAudition] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  async function loadAuditions() {
+    try {
+      setLoading(true);
+      setError("");
+
+      const data = await apiRequest("/admin/auditions");
+      setAuditions(data.auditions || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadAuditions();
+  }, []);
+
+  function handleFilter() {
+    setAppliedSearch(search.trim().toLowerCase());
+    setAppliedStatus(status);
+  }
+
+  function statusLabel(auditionStatus) {
+    if (auditionStatus === "accepted") return "مقبولة";
+    if (auditionStatus === "rejected") return "مرفوضة";
+    if (auditionStatus === "pending") return "قيد المراجعة";
+    return auditionStatus;
+  }
 
   const filteredAuditions = auditions.filter((audition) => {
+    const narrator = audition.narrator?.fullName || "";
+    const project = audition.project?.title || "";
+
     const matchesSearch =
-      audition.narrator.includes(appliedSearch) ||
-      audition.project.includes(appliedSearch);
+      narrator.toLowerCase().includes(appliedSearch) ||
+      project.toLowerCase().includes(appliedSearch);
 
     const matchesStatus =
-      appliedStatus === "الكل" ||
+      appliedStatus === "all" ||
       audition.status === appliedStatus;
 
     return matchesSearch && matchesStatus;
   });
-
-  function handleFilter() {
-    setAppliedSearch(search.trim());
-    setAppliedStatus(status);
-  }
 
   return (
     <section className="page-section">
@@ -66,10 +74,10 @@ function AdminAuditions() {
         value={status}
         onChange={(event) => setStatus(event.target.value)}
       >
-        <option value="الكل">كل الحالات</option>
-        <option value="مقبولة">مقبولة</option>
-        <option value="غير مختارة">غير مختارة</option>
-        <option value="قيد المراجعة">قيد المراجعة</option>
+        <option value="all">كل الحالات</option>
+        <option value="accepted">مقبولة</option>
+        <option value="rejected">مرفوضة</option>
+        <option value="pending">قيد المراجعة</option>
       </select>
 
       <button
@@ -80,48 +88,67 @@ function AdminAuditions() {
         تصفية
       </button>
 
-      <div className="books-table-wrap">
-        <table className="books-table">
-          <thead>
-            <tr>
-              <th>الراوي</th>
-              <th>المشروع</th>
-              <th>تاريخ الإرسال</th>
-              <th>الحالة</th>
-              <th>الإجراء</th>
-            </tr>
-          </thead>
+      {error && <p className="form-error">{error}</p>}
 
-          <tbody>
-            {filteredAuditions.map((audition) => (
-              <tr key={audition.id}>
-                <td>{audition.narrator}</td>
-                <td>{audition.project}</td>
-                <td>{audition.submitted}</td>
-                <td>{audition.status}</td>
-
-                <td>
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    onClick={() => setSelectedAudition(audition)}
-                  >
-                    عرض التفاصيل
-                  </button>
-                </td>
-              </tr>
-            ))}
-
-            {filteredAuditions.length === 0 && (
+      {loading ? (
+        <p>جاري تحميل تجارب الأداء...</p>
+      ) : (
+        <div className="books-table-wrap">
+          <table className="books-table">
+            <thead>
               <tr>
-                <td colSpan="5">
-                  لا توجد نتائج مطابقة
-                </td>
+                <th>الراوي</th>
+                <th>المشروع</th>
+                <th>تاريخ الإرسال</th>
+                <th>الحالة</th>
+                <th>الإجراء</th>
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+
+            <tbody>
+              {filteredAuditions.map((audition) => (
+                <tr key={audition._id}>
+                  <td>
+                    {audition.narrator?.fullName || "غير معروف"}
+                  </td>
+
+                  <td>
+                    {audition.project?.title || "غير معروف"}
+                  </td>
+
+                  <td>
+                    {audition.createdAt
+                      ? new Date(audition.createdAt).toLocaleDateString(
+                          "ar-SA"
+                        )
+                      : "—"}
+                  </td>
+
+                  <td>{statusLabel(audition.status)}</td>
+
+                  <td>
+                    <button
+                      className="button button-secondary"
+                      type="button"
+                      onClick={() => setSelectedAudition(audition)}
+                    >
+                      عرض التفاصيل
+                    </button>
+                  </td>
+                </tr>
+              ))}
+
+              {filteredAuditions.length === 0 && (
+                <tr>
+                  <td colSpan="5">
+                    لا توجد نتائج مطابقة
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {selectedAudition && (
         <div className="admin-details-overlay">
@@ -130,23 +157,47 @@ function AdminAuditions() {
 
             <p>
               <strong>الراوي:</strong>{" "}
-              {selectedAudition.narrator}
+              {selectedAudition.narrator?.fullName || "غير معروف"}
             </p>
 
             <p>
               <strong>المشروع:</strong>{" "}
-              {selectedAudition.project}
+              {selectedAudition.project?.title || "غير معروف"}
             </p>
 
             <p>
               <strong>تاريخ الإرسال:</strong>{" "}
-              {selectedAudition.submitted}
+              {selectedAudition.createdAt
+                ? new Date(
+                    selectedAudition.createdAt
+                  ).toLocaleDateString("ar-SA")
+                : "—"}
             </p>
 
             <p>
               <strong>الحالة:</strong>{" "}
-              {selectedAudition.status}
+              {statusLabel(selectedAudition.status)}
             </p>
+
+            {selectedAudition.note && (
+              <p>
+                <strong>ملاحظة:</strong>{" "}
+                {selectedAudition.note}
+              </p>
+            )}
+
+            {selectedAudition.audioUrl && (
+              <p>
+                <strong>التسجيل:</strong>{" "}
+                <a
+                  href={selectedAudition.audioUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  فتح التسجيل
+                </a>
+              </p>
+            )}
 
             <button
               className="button"

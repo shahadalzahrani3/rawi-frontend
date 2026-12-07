@@ -1,50 +1,60 @@
-import { useState } from "react";
-
-const deliveries = [
-  {
-    id: 1,
-    project: "رحلة إلى الأندلس",
-    narrator: "عمر الحربي",
-    submitted: "20 مايو",
-    status: "بانتظار المؤلف",
-  },
-  {
-    id: 2,
-    project: "ظلال النخيل",
-    narrator: "ليان منصور",
-    submitted: "18 مايو",
-    status: "تعديلات مطلوبة",
-  },
-  {
-    id: 3,
-    project: "مدن لا تنام",
-    narrator: "خالد المصري",
-    submitted: "12 مايو",
-    status: "معتمد",
-  },
-];
+import { useEffect, useState } from "react";
+import { apiRequest } from "../../../api/client";
 
 function AdminDeliveries() {
+  const [deliveries, setDeliveries] = useState([]);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("الكل");
+  const [status, setStatus] = useState("all");
 
   const [appliedSearch, setAppliedSearch] = useState("");
-  const [appliedStatus, setAppliedStatus] = useState("الكل");
+  const [appliedStatus, setAppliedStatus] = useState("all");
 
   const [selectedDelivery, setSelectedDelivery] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  async function loadDeliveries() {
+    try {
+      setLoading(true);
+      setError("");
+
+      const data = await apiRequest("/admin/deliveries");
+      setDeliveries(data.deliveries || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadDeliveries();
+  }, []);
 
   function handleFilter() {
-    setAppliedSearch(search.trim());
+    setAppliedSearch(search.trim().toLowerCase());
     setAppliedStatus(status);
   }
 
+  function statusLabel(deliveryStatus) {
+    if (deliveryStatus === "in-progress") return "قيد التنفيذ";
+    if (deliveryStatus === "delivered") return "بانتظار المؤلف";
+    if (deliveryStatus === "changes-requested") return "تعديلات مطلوبة";
+    if (deliveryStatus === "completed") return "مكتمل";
+    if (deliveryStatus === "declined") return "مرفوض";
+    return deliveryStatus;
+  }
+
   const filteredDeliveries = deliveries.filter((delivery) => {
+    const project = delivery.project?.title || "";
+    const narrator = delivery.narrator?.fullName || "";
+
     const matchesSearch =
-      delivery.project.includes(appliedSearch) ||
-      delivery.narrator.includes(appliedSearch);
+      project.toLowerCase().includes(appliedSearch) ||
+      narrator.toLowerCase().includes(appliedSearch);
 
     const matchesStatus =
-      appliedStatus === "الكل" ||
+      appliedStatus === "all" ||
       delivery.status === appliedStatus;
 
     return matchesSearch && matchesStatus;
@@ -66,10 +76,12 @@ function AdminDeliveries() {
         value={status}
         onChange={(event) => setStatus(event.target.value)}
       >
-        <option value="الكل">كل الحالات</option>
-        <option value="بانتظار المؤلف">بانتظار المؤلف</option>
-        <option value="تعديلات مطلوبة">تعديلات مطلوبة</option>
-        <option value="معتمد">معتمد</option>
+        <option value="all">كل الحالات</option>
+        <option value="in-progress">قيد التنفيذ</option>
+        <option value="delivered">بانتظار المؤلف</option>
+        <option value="changes-requested">تعديلات مطلوبة</option>
+        <option value="completed">مكتمل</option>
+        <option value="declined">مرفوض</option>
       </select>
 
       <button
@@ -80,46 +92,68 @@ function AdminDeliveries() {
         تصفية
       </button>
 
-      <div className="books-table-wrap">
-        <table className="books-table">
-          <thead>
-            <tr>
-              <th>المشروع</th>
-              <th>الراوي</th>
-              <th>تاريخ التسليم</th>
-              <th>الحالة</th>
-              <th>الإجراء</th>
-            </tr>
-          </thead>
+      {error && <p className="form-error">{error}</p>}
 
-          <tbody>
-            {filteredDeliveries.map((delivery) => (
-              <tr key={delivery.id}>
-                <td>{delivery.project}</td>
-                <td>{delivery.narrator}</td>
-                <td>{delivery.submitted}</td>
-                <td>{delivery.status}</td>
-
-                <td>
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    onClick={() => setSelectedDelivery(delivery)}
-                  >
-                    عرض التفاصيل
-                  </button>
-                </td>
-              </tr>
-            ))}
-
-            {filteredDeliveries.length === 0 && (
+      {loading ? (
+        <p>جاري تحميل التسليمات...</p>
+      ) : (
+        <div className="books-table-wrap">
+          <table className="books-table">
+            <thead>
               <tr>
-                <td colSpan="5">لا توجد نتائج مطابقة</td>
+                <th>المشروع</th>
+                <th>الراوي</th>
+                <th>المؤلف</th>
+                <th>آخر تحديث</th>
+                <th>الحالة</th>
+                <th>الإجراء</th>
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+
+            <tbody>
+              {filteredDeliveries.map((delivery) => (
+                <tr key={delivery._id}>
+                  <td>{delivery.project?.title || "غير معروف"}</td>
+
+                  <td>
+                    {delivery.narrator?.fullName || "غير معروف"}
+                  </td>
+
+                  <td>
+                    {delivery.author?.fullName || "غير معروف"}
+                  </td>
+
+                  <td>
+                    {delivery.updatedAt
+                      ? new Date(delivery.updatedAt).toLocaleDateString(
+                          "ar-SA"
+                        )
+                      : "—"}
+                  </td>
+
+                  <td>{statusLabel(delivery.status)}</td>
+
+                  <td>
+                    <button
+                      className="button button-secondary"
+                      type="button"
+                      onClick={() => setSelectedDelivery(delivery)}
+                    >
+                      عرض التفاصيل
+                    </button>
+                  </td>
+                </tr>
+              ))}
+
+              {filteredDeliveries.length === 0 && (
+                <tr>
+                  <td colSpan="6">لا توجد نتائج مطابقة</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {selectedDelivery && (
         <div className="admin-details-overlay">
@@ -128,23 +162,35 @@ function AdminDeliveries() {
 
             <p>
               <strong>المشروع:</strong>{" "}
-              {selectedDelivery.project}
+              {selectedDelivery.project?.title || "غير معروف"}
             </p>
 
             <p>
               <strong>الراوي:</strong>{" "}
-              {selectedDelivery.narrator}
+              {selectedDelivery.narrator?.fullName || "غير معروف"}
             </p>
 
             <p>
-              <strong>تاريخ التسليم:</strong>{" "}
-              {selectedDelivery.submitted}
+              <strong>المؤلف:</strong>{" "}
+              {selectedDelivery.author?.fullName || "غير معروف"}
             </p>
 
             <p>
               <strong>الحالة:</strong>{" "}
-              {selectedDelivery.status}
+              {statusLabel(selectedDelivery.status)}
             </p>
+
+            <p>
+              <strong>عدد التسجيلات:</strong>{" "}
+              {selectedDelivery.recordings?.length || 0}
+            </p>
+
+            {selectedDelivery.authorComment && (
+              <p>
+                <strong>ملاحظة المؤلف:</strong>{" "}
+                {selectedDelivery.authorComment}
+              </p>
+            )}
 
             <button
               className="button"

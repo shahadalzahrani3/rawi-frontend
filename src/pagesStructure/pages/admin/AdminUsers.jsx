@@ -1,44 +1,98 @@
-import { useState } from "react";
-import initialUsers from "../../data/users";
+import { useEffect, useState } from "react";
+import { apiRequest } from "../../../api/client";
 
 function AdminUsers() {
-  const [users, setUsers] = useState(initialUsers);
-
+  const [users, setUsers] = useState([]);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("الكل");
-
+  const [status, setStatus] = useState("all");
   const [appliedSearch, setAppliedSearch] = useState("");
-  const [appliedStatus, setAppliedStatus] = useState("الكل");
+  const [appliedStatus, setAppliedStatus] = useState("all");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [updatingId, setUpdatingId] = useState(null);
 
-  function toggleStatus(id) {
-    setUsers((currentUsers) =>
-      currentUsers.map((user) =>
-        user.id === id
-          ? {
-              ...user,
-              status: user.status === "نشط" ? "معلق" : "نشط",
-            }
-          : user
-      )
-    );
+  async function loadUsers() {
+    try {
+      setLoading(true);
+      setError("");
+
+      const data = await apiRequest("/admin/users");
+      setUsers(data.users || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadUsers();
+  }, []);
+
+  async function toggleStatus(user) {
+    const newStatus =
+      user.status === "active" ? "suspended" : "active";
+
+    try {
+      setUpdatingId(user._id);
+      setError("");
+
+      const data = await apiRequest(
+        `/admin/users/${user._id}/status`,
+        {
+          method: "PATCH",
+          body: { status: newStatus },
+        }
+      );
+
+      setUsers((currentUsers) =>
+        currentUsers.map((currentUser) =>
+          currentUser._id === user._id
+            ? data.user
+            : currentUser
+        )
+      );
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setUpdatingId(null);
+    }
   }
 
   function handleFilter() {
-    setAppliedSearch(search.trim());
+    setAppliedSearch(search.trim().toLowerCase());
     setAppliedStatus(status);
   }
 
   const filteredUsers = users.filter((user) => {
+    const name = user.fullName || "";
+    const email = user.email || "";
+
     const matchesSearch =
-      user.name.includes(appliedSearch) ||
-      user.email.includes(appliedSearch);
+      name.toLowerCase().includes(appliedSearch) ||
+      email.toLowerCase().includes(appliedSearch);
 
     const matchesStatus =
-      appliedStatus === "الكل" ||
+      appliedStatus === "all" ||
       user.status === appliedStatus;
 
     return matchesSearch && matchesStatus;
   });
+
+  function roleLabel(role) {
+    if (role === "author") return "مؤلف";
+    if (role === "narrator") return "راوي";
+    if (role === "admin") return "مدير";
+    return role;
+  }
+
+  function statusLabel(userStatus) {
+    if (userStatus === "active") return "نشط";
+    if (userStatus === "suspended") return "معلق";
+    if (userStatus === "inactive") return "غير مفعل";
+    if (userStatus === "deactivated") return "معطل";
+    return userStatus;
+  }
 
   return (
     <section className="page-section">
@@ -47,7 +101,7 @@ function AdminUsers() {
       <input
         className="books-search"
         type="search"
-        placeholder="ابحث عن مستخدم بالاسم..."
+        placeholder="ابحث عن مستخدم بالاسم أو البريد..."
         value={search}
         onChange={(event) => setSearch(event.target.value)}
       />
@@ -56,9 +110,11 @@ function AdminUsers() {
         value={status}
         onChange={(event) => setStatus(event.target.value)}
       >
-        <option value="الكل">كل الحالات</option>
-        <option value="نشط">نشط</option>
-        <option value="معلق">معلق</option>
+        <option value="all">كل الحالات</option>
+        <option value="active">نشط</option>
+        <option value="suspended">معلق</option>
+        <option value="inactive">غير مفعل</option>
+        <option value="deactivated">معطل</option>
       </select>
 
       <button
@@ -69,50 +125,61 @@ function AdminUsers() {
         تصفية
       </button>
 
-      <div className="books-table-wrap">
-        <table className="books-table">
-          <thead>
-            <tr>
-              <th>الاسم</th>
-              <th>الدور</th>
-              <th>البريد</th>
-              <th>الحالة</th>
-              <th>الإجراء</th>
-            </tr>
-          </thead>
+      {error && <p className="form-error">{error}</p>}
 
-          <tbody>
-            {filteredUsers.map((user) => (
-              <tr key={user.id}>
-                <td>{user.name}</td>
-                <td>{user.role}</td>
-                <td>{user.email}</td>
-                <td>{user.status}</td>
-
-                <td>
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    onClick={() => toggleStatus(user.id)}
-                  >
-                    {user.status === "نشط"
-                      ? "تعليق الحساب"
-                      : "تفعيل الحساب"}
-                  </button>
-                </td>
-              </tr>
-            ))}
-
-            {filteredUsers.length === 0 && (
+      {loading ? (
+        <p>جاري تحميل المستخدمين...</p>
+      ) : (
+        <div className="books-table-wrap">
+          <table className="books-table">
+            <thead>
               <tr>
-                <td colSpan="5">
-                  لا توجد نتائج مطابقة
-                </td>
+                <th>الاسم</th>
+                <th>الدور</th>
+                <th>البريد</th>
+                <th>الحالة</th>
+                <th>الإجراء</th>
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+
+            <tbody>
+              {filteredUsers.map((user) => (
+                <tr key={user._id}>
+                  <td>{user.fullName}</td>
+                  <td>{roleLabel(user.role)}</td>
+                  <td>{user.email}</td>
+                  <td>{statusLabel(user.status)}</td>
+
+                  <td>
+                    {user.role === "admin" ? (
+                      <span>—</span>
+                    ) : (
+                      <button
+                        className="button button-secondary"
+                        type="button"
+                        disabled={updatingId === user._id}
+                        onClick={() => toggleStatus(user)}
+                      >
+                        {user.status === "active"
+                          ? "تعليق الحساب"
+                          : "تفعيل الحساب"}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+
+              {filteredUsers.length === 0 && (
+                <tr>
+                  <td colSpan="5">
+                    لا توجد نتائج مطابقة
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }

@@ -1,82 +1,99 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { apiRequest } from "../../../api/client";
 
 function AdminProfile() {
-  const [name, setName] = useState("نورة السالم");
-  const [email, setEmail] = useState("user@rawi.sa");
-  const [phone, setPhone] = useState("+966 55 123 4567");
-  const [city, setCity] = useState("الرياض");
-  const [bio, setBio] = useState(
-    "مسؤولة عن إدارة ومتابعة منصة راوي."
-  );
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  function saveProfile() {
-    alert("تم حفظ التغييرات");
+  useEffect(() => {
+    async function loadProfile() {
+      try {
+        setLoading(true);
+        setError("");
+
+        const data = await apiRequest("/auth/me");
+        setUser(data.user);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadProfile();
+  }, []);
+
+  if (loading) {
+    return (
+      <section className="page-section">
+        <h1>الملف الشخصي</h1>
+        <p>جاري تحميل الملف الشخصي...</p>
+      </section>
+    );
   }
 
   return (
     <section className="page-section">
       <h1>الملف الشخصي</h1>
 
-      <div className="admin-profile-layout">
+      {error && <p className="form-error">{error}</p>}
 
-        <article className="admin-profile-card">
-          <div className="profile-avatar">ن</div>
+      {user && (
+        <div className="admin-profile-layout">
+          <article className="admin-profile-card">
+            <div className="profile-avatar">
+              {user.fullName?.charAt(0) || "A"}
+            </div>
 
-          <h2>{name}</h2>
-          <p>مسؤول</p>
+            <h2>{user.fullName}</h2>
+            <p>مسؤول</p>
+          </article>
 
-          <button className="button button-secondary" type="button">
-            تغيير الصورة
-          </button>
-        </article>
+          <div className="admin-profile-form">
+            <label>الاسم الكامل</label>
+            <input
+              type="text"
+              value={user.fullName || ""}
+              readOnly
+            />
 
-        <div className="admin-profile-form">
+            <label>البريد الإلكتروني</label>
+            <input
+              type="email"
+              value={user.email || ""}
+              readOnly
+            />
 
-          <label>الاسم الكامل</label>
-          <input
-            type="text"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
+            <label>رقم الجوال</label>
+            <input
+              type="text"
+              value={user.phone || ""}
+              readOnly
+            />
 
-          <label>البريد الإلكتروني</label>
-          <input
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
+            {user.city && (
+              <>
+                <label>المدينة</label>
+                <input
+                  type="text"
+                  value={user.city}
+                  readOnly
+                />
+              </>
+            )}
 
-          <label>رقم الجوال</label>
-          <input
-            type="text"
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-          />
-
-          <label>المدينة</label>
-          <input
-            type="text"
-            value={city}
-            onChange={(event) => setCity(event.target.value)}
-          />
-
-          <label>نبذة تعريفية</label>
-          <textarea
-            value={bio}
-            onChange={(event) => setBio(event.target.value)}
-          />
-
-          <button
-            className="button"
-            type="button"
-            onClick={saveProfile}
-          >
-            حفظ التغييرات
-          </button>
-
+            {user.bio && (
+              <>
+                <label>نبذة تعريفية</label>
+                <textarea value={user.bio} readOnly />
+              </>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }
+
 export default AdminProfile;

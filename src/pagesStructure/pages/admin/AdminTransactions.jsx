@@ -1,56 +1,65 @@
-import { useState } from "react";
-
-const transactions = [
-  {
-    id: 1,
-    transactionId: "RW-0842",
-    project: "رحلة إلى الأندلس",
-    parties: "سارة ← عمر",
-    amount: "7,475 ر.س",
-    status: "نشط",
-  },
-  {
-    id: 2,
-    transactionId: "RW-0838",
-    project: "مدن لا تنام",
-    parties: "ماجد ← خالد",
-    amount: "4,600 ر.س",
-    status: "مكتمل",
-  },
-  {
-    id: 3,
-    transactionId: "RW-0831",
-    project: "مرافئ بعيدة",
-    parties: "هند ← ليان",
-    amount: "6,900 ر.س",
-    status: "مكتمل",
-  },
-];
+import { useEffect, useState } from "react";
+import { apiRequest } from "../../../api/client";
 
 function AdminTransactions() {
+  const [transactions, setTransactions] = useState([]);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("الكل");
+  const [status, setStatus] = useState("all");
 
   const [appliedSearch, setAppliedSearch] = useState("");
-  const [appliedStatus, setAppliedStatus] = useState("الكل");
+  const [appliedStatus, setAppliedStatus] = useState("all");
 
   const [selectedTransaction, setSelectedTransaction] =
     useState(null);
 
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  async function loadTransactions() {
+    try {
+      setLoading(true);
+      setError("");
+
+      const data = await apiRequest("/admin/transactions");
+      setTransactions(data.payments || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadTransactions();
+  }, []);
+
   function handleFilter() {
-    setAppliedSearch(search.trim());
+    setAppliedSearch(search.trim().toLowerCase());
     setAppliedStatus(status);
+  }
+
+  function statusLabel(transactionStatus) {
+    if (transactionStatus === "pending") return "معلق";
+    if (transactionStatus === "paid") return "مدفوع";
+    if (transactionStatus === "refunded") return "مسترد";
+    return transactionStatus;
   }
 
   const filteredTransactions = transactions.filter(
     (transaction) => {
+      const project = transaction.project?.title || "";
+      const author = transaction.author?.fullName || "";
+      const narrator = transaction.narrator?.fullName || "";
+      const id = transaction._id || "";
+
       const matchesSearch =
-        transaction.transactionId.includes(appliedSearch) ||
-        transaction.project.includes(appliedSearch) ||
-        transaction.parties.includes(appliedSearch);
+        id.toLowerCase().includes(appliedSearch) ||
+        project.toLowerCase().includes(appliedSearch) ||
+        author.toLowerCase().includes(appliedSearch) ||
+        narrator.toLowerCase().includes(appliedSearch);
 
       const matchesStatus =
-        appliedStatus === "الكل" ||
+        appliedStatus === "all" ||
         transaction.status === appliedStatus;
 
       return matchesSearch && matchesStatus;
@@ -73,9 +82,10 @@ function AdminTransactions() {
         value={status}
         onChange={(event) => setStatus(event.target.value)}
       >
-        <option value="الكل">كل الحالات</option>
-        <option value="نشط">نشط</option>
-        <option value="مكتمل">مكتمل</option>
+        <option value="all">كل الحالات</option>
+        <option value="pending">معلق</option>
+        <option value="paid">مدفوع</option>
+        <option value="refunded">مسترد</option>
       </select>
 
       <button
@@ -86,48 +96,73 @@ function AdminTransactions() {
         تصفية
       </button>
 
-      <div className="books-table-wrap">
-        <table className="books-table">
-          <thead>
-            <tr>
-              <th>رقم العملية</th>
-              <th>المشروع</th>
-              <th>الأطراف</th>
-              <th>المبلغ</th>
-              <th>الإجراء</th>
-            </tr>
-          </thead>
+      {error && <p className="form-error">{error}</p>}
 
-          <tbody>
-            {filteredTransactions.map((transaction) => (
-              <tr key={transaction.id}>
-                <td>{transaction.transactionId}</td>
-                <td>{transaction.project}</td>
-                <td>{transaction.parties}</td>
-                <td>{transaction.amount}</td>
-
-                <td>
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    onClick={() =>
-                      setSelectedTransaction(transaction)
-                    }
-                  >
-                    عرض التفاصيل
-                  </button>
-                </td>
-              </tr>
-            ))}
-
-            {filteredTransactions.length === 0 && (
+      {loading ? (
+        <p>جاري تحميل المعاملات...</p>
+      ) : (
+        <div className="books-table-wrap">
+          <table className="books-table">
+            <thead>
               <tr>
-                <td colSpan="5">لا توجد نتائج مطابقة</td>
+                <th>رقم العملية</th>
+                <th>المشروع</th>
+                <th>المؤلف</th>
+                <th>الراوي</th>
+                <th>المبلغ</th>
+                <th>الحالة</th>
+                <th>الإجراء</th>
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+
+            <tbody>
+              {filteredTransactions.map((transaction) => (
+                <tr key={transaction._id}>
+                  <td>{transaction._id}</td>
+
+                  <td>
+                    {transaction.project?.title || "غير معروف"}
+                  </td>
+
+                  <td>
+                    {transaction.author?.fullName || "غير معروف"}
+                  </td>
+
+                  <td>
+                    {transaction.narrator?.fullName || "غير معروف"}
+                  </td>
+
+                  <td>
+                    {transaction.amount != null
+                      ? `${transaction.amount} ر.س`
+                      : "—"}
+                  </td>
+
+                  <td>{statusLabel(transaction.status)}</td>
+
+                  <td>
+                    <button
+                      className="button button-secondary"
+                      type="button"
+                      onClick={() =>
+                        setSelectedTransaction(transaction)
+                      }
+                    >
+                      عرض التفاصيل
+                    </button>
+                  </td>
+                </tr>
+              ))}
+
+              {filteredTransactions.length === 0 && (
+                <tr>
+                  <td colSpan="7">لا توجد نتائج مطابقة</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {selectedTransaction && (
         <div className="admin-details-overlay">
@@ -136,27 +171,42 @@ function AdminTransactions() {
 
             <p>
               <strong>رقم العملية:</strong>{" "}
-              {selectedTransaction.transactionId}
+              {selectedTransaction._id}
             </p>
 
             <p>
               <strong>المشروع:</strong>{" "}
-              {selectedTransaction.project}
+              {selectedTransaction.project?.title || "غير معروف"}
             </p>
 
             <p>
-              <strong>الأطراف:</strong>{" "}
-              {selectedTransaction.parties}
+              <strong>المؤلف:</strong>{" "}
+              {selectedTransaction.author?.fullName || "غير معروف"}
+            </p>
+
+            <p>
+              <strong>الراوي:</strong>{" "}
+              {selectedTransaction.narrator?.fullName || "غير معروف"}
             </p>
 
             <p>
               <strong>المبلغ:</strong>{" "}
-              {selectedTransaction.amount}
+              {selectedTransaction.amount} ر.س
+            </p>
+
+            <p>
+              <strong>عمولة المنصة:</strong>{" "}
+              {selectedTransaction.commission ?? 0} ر.س
+            </p>
+
+            <p>
+              <strong>مبلغ الراوي:</strong>{" "}
+              {selectedTransaction.narratorAmount ?? 0} ر.س
             </p>
 
             <p>
               <strong>الحالة:</strong>{" "}
-              {selectedTransaction.status}
+              {statusLabel(selectedTransaction.status)}
             </p>
 
             <button

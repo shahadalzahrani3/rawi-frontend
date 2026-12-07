@@ -1,64 +1,71 @@
-import { useState } from "react";
-
-const projects = [
-  {
-    id: 1,
-    project: "ظلال النخيل",
-    author: "سارة العتيبي",
-    narrator: "عمر الحربي",
-    progress: "65%",
-  },
-  {
-    id: 2,
-    project: "مرافئ بعيدة",
-    author: "هند القحطاني",
-    narrator: "ليان منصور",
-    progress: "30%",
-  },
-  {
-    id: 3,
-    project: "مدن لا تنام",
-    author: "ماجد سالم",
-    narrator: "خالد المصري",
-    progress: "بانتظار التسليم",
-  },
-];
+import { useEffect, useState } from "react";
+import { apiRequest } from "../../../api/client";
 
 function AdminProjects() {
+  const [projects, setProjects] = useState([]);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("الكل");
+  const [status, setStatus] = useState("all");
 
   const [appliedSearch, setAppliedSearch] = useState("");
-  const [appliedStatus, setAppliedStatus] = useState("الكل");
+  const [appliedStatus, setAppliedStatus] = useState("all");
 
   const [selectedProject, setSelectedProject] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  async function loadProjects() {
+    try {
+      setLoading(true);
+      setError("");
+
+      const data = await apiRequest("/admin/projects");
+      setProjects(data.projects || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadProjects();
+  }, []);
 
   function handleFilter() {
-    setAppliedSearch(search.trim());
+    setAppliedSearch(search.trim().toLowerCase());
     setAppliedStatus(status);
   }
 
-  const filteredProjects = projects.filter((project) => {
-    const matchesSearch =
-      project.project.includes(appliedSearch) ||
-      project.author.includes(appliedSearch) ||
-      project.narrator.includes(appliedSearch);
+  function statusLabel(projectStatus) {
+    if (projectStatus === "in-progress") return "قيد التنفيذ";
+    if (projectStatus === "completed") return "مكتمل";
+    if (projectStatus === "approved") return "معتمد";
+    if (projectStatus === "pending") return "بانتظار المراجعة";
+    if (projectStatus === "rejected") return "مرفوض";
+    if (projectStatus === "draft") return "مسودة";
+    return projectStatus;
+  }
 
-    const projectStatus =
-      project.progress === "بانتظار التسليم"
-        ? "بانتظار التسليم"
-        : "قيد التنفيذ";
+  const filteredProjects = projects.filter((project) => {
+    const title = project.title || "";
+    const author = project.author?.fullName || "";
+    const narrator = project.selectedNarrator?.fullName || "";
+
+    const matchesSearch =
+      title.toLowerCase().includes(appliedSearch) ||
+      author.toLowerCase().includes(appliedSearch) ||
+      narrator.toLowerCase().includes(appliedSearch);
 
     const matchesStatus =
-      appliedStatus === "الكل" ||
-      projectStatus === appliedStatus;
+      appliedStatus === "all" ||
+      project.status === appliedStatus;
 
     return matchesSearch && matchesStatus;
   });
 
   return (
     <section className="page-section">
-      <h1>المشاريع الجارية</h1>
+      <h1>مراقبة المشاريع</h1>
 
       <input
         className="books-search"
@@ -72,9 +79,13 @@ function AdminProjects() {
         value={status}
         onChange={(event) => setStatus(event.target.value)}
       >
-        <option value="الكل">كل الحالات</option>
-        <option value="قيد التنفيذ">قيد التنفيذ</option>
-        <option value="بانتظار التسليم">بانتظار التسليم</option>
+        <option value="all">كل الحالات</option>
+        <option value="draft">مسودة</option>
+        <option value="pending">بانتظار المراجعة</option>
+        <option value="approved">معتمد</option>
+        <option value="in-progress">قيد التنفيذ</option>
+        <option value="completed">مكتمل</option>
+        <option value="rejected">مرفوض</option>
       </select>
 
       <button
@@ -85,46 +96,59 @@ function AdminProjects() {
         تصفية
       </button>
 
-      <div className="books-table-wrap">
-        <table className="books-table">
-          <thead>
-            <tr>
-              <th>المشروع</th>
-              <th>المؤلف</th>
-              <th>الراوي</th>
-              <th>التقدم</th>
-              <th>الإجراء</th>
-            </tr>
-          </thead>
+      {error && <p className="form-error">{error}</p>}
 
-          <tbody>
-            {filteredProjects.map((project) => (
-              <tr key={project.id}>
-                <td>{project.project}</td>
-                <td>{project.author}</td>
-                <td>{project.narrator}</td>
-                <td>{project.progress}</td>
-
-                <td>
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    onClick={() => setSelectedProject(project)}
-                  >
-                    عرض التفاصيل
-                  </button>
-                </td>
-              </tr>
-            ))}
-
-            {filteredProjects.length === 0 && (
+      {loading ? (
+        <p>جاري تحميل المشاريع...</p>
+      ) : (
+        <div className="books-table-wrap">
+          <table className="books-table">
+            <thead>
               <tr>
-                <td colSpan="5">لا توجد نتائج مطابقة</td>
+                <th>المشروع</th>
+                <th>المؤلف</th>
+                <th>الراوي</th>
+                <th>الحالة</th>
+                <th>الإجراء</th>
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+
+            <tbody>
+              {filteredProjects.map((project) => (
+                <tr key={project._id}>
+                  <td>{project.title}</td>
+
+                  <td>
+                    {project.author?.fullName || "غير معروف"}
+                  </td>
+
+                  <td>
+                    {project.selectedNarrator?.fullName || "لم يتم الاختيار"}
+                  </td>
+
+                  <td>{statusLabel(project.status)}</td>
+
+                  <td>
+                    <button
+                      className="button button-secondary"
+                      type="button"
+                      onClick={() => setSelectedProject(project)}
+                    >
+                      عرض التفاصيل
+                    </button>
+                  </td>
+                </tr>
+              ))}
+
+              {filteredProjects.length === 0 && (
+                <tr>
+                  <td colSpan="5">لا توجد نتائج مطابقة</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {selectedProject && (
         <div className="admin-details-overlay">
@@ -133,22 +157,35 @@ function AdminProjects() {
 
             <p>
               <strong>المشروع:</strong>{" "}
-              {selectedProject.project}
+              {selectedProject.title}
             </p>
 
             <p>
               <strong>المؤلف:</strong>{" "}
-              {selectedProject.author}
+              {selectedProject.author?.fullName || "غير معروف"}
             </p>
 
             <p>
               <strong>الراوي:</strong>{" "}
-              {selectedProject.narrator}
+              {selectedProject.selectedNarrator?.fullName ||
+                "لم يتم الاختيار"}
             </p>
 
             <p>
-              <strong>التقدم:</strong>{" "}
-              {selectedProject.progress}
+              <strong>الحالة:</strong>{" "}
+              {statusLabel(selectedProject.status)}
+            </p>
+
+            <p>
+              <strong>النوع:</strong>{" "}
+              {selectedProject.genre || "—"}
+            </p>
+
+            <p>
+              <strong>الميزانية:</strong>{" "}
+              {selectedProject.budget != null
+                ? `${selectedProject.budget} ر.س`
+                : "—"}
             </p>
 
             <button

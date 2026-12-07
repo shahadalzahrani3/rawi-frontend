@@ -1,65 +1,90 @@
-import { useState } from "react";
-
-const initialBooks = [
-  {
-    id: 1,
-    title: "رحلة إلى الأندلس",
-    author: "سارة العتيبي",
-    approval: "معتمد",
-    visibility: "ظاهر",
-  },
-  {
-    id: 2,
-    title: "ظلال النخيل",
-    author: "هند القحطاني",
-    approval: "معتمد",
-    visibility: "مخفي",
-  },
-  {
-    id: 3,
-    title: "مرافئ بعيدة",
-    author: "ماجد سالم",
-    approval: "معتمد",
-    visibility: "ظاهر",
-  },
-];
+import { useEffect, useState } from "react";
+import { apiRequest } from "../../../api/client";
 
 function AdminBookVisibility() {
-  const [books, setBooks] = useState(initialBooks);
-
+  const [books, setBooks] = useState([]);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("الكل");
+  const [status, setStatus] = useState("all");
 
   const [appliedSearch, setAppliedSearch] = useState("");
-  const [appliedStatus, setAppliedStatus] = useState("الكل");
+  const [appliedStatus, setAppliedStatus] = useState("all");
 
-  function toggleVisibility(id) {
-    setBooks((currentBooks) =>
-      currentBooks.map((book) =>
-        book.id === id
-          ? {
-              ...book,
-              visibility:
-                book.visibility === "ظاهر" ? "مخفي" : "ظاهر",
-            }
-          : book
-      )
-    );
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [updatingId, setUpdatingId] = useState(null);
+
+  async function loadBooks() {
+    try {
+      setLoading(true);
+      setError("");
+
+      const data = await apiRequest("/admin/projects");
+      setBooks(data.projects || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadBooks();
+  }, []);
+
+  async function toggleVisibility(book) {
+    try {
+      setUpdatingId(book._id);
+      setError("");
+
+      const data = await apiRequest(
+        `/admin/projects/${book._id}/visibility`,
+        {
+          method: "PATCH",
+          body: { visible: !book.visible },
+        }
+      );
+
+      setBooks((currentBooks) =>
+        currentBooks.map((currentBook) =>
+          currentBook._id === book._id
+            ? data.project
+            : currentBook
+        )
+      );
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setUpdatingId(null);
+    }
   }
 
   function handleFilter() {
-    setAppliedSearch(search.trim());
+    setAppliedSearch(search.trim().toLowerCase());
     setAppliedStatus(status);
   }
 
+  function approvalLabel(bookStatus) {
+    if (bookStatus === "approved") return "معتمد";
+    if (bookStatus === "pending") return "بانتظار المراجعة";
+    if (bookStatus === "rejected") return "مرفوض";
+    if (bookStatus === "draft") return "مسودة";
+    if (bookStatus === "in-progress") return "قيد التنفيذ";
+    if (bookStatus === "completed") return "مكتمل";
+    return bookStatus;
+  }
+
   const filteredBooks = books.filter((book) => {
+    const title = book.title || "";
+    const author = book.author?.fullName || "";
+
     const matchesSearch =
-      book.title.includes(appliedSearch) ||
-      book.author.includes(appliedSearch);
+      title.toLowerCase().includes(appliedSearch) ||
+      author.toLowerCase().includes(appliedSearch);
 
     const matchesStatus =
-      appliedStatus === "الكل" ||
-      book.visibility === appliedStatus;
+      appliedStatus === "all" ||
+      (appliedStatus === "visible" && book.visible) ||
+      (appliedStatus === "hidden" && !book.visible);
 
     return matchesSearch && matchesStatus;
   });
@@ -80,9 +105,9 @@ function AdminBookVisibility() {
         value={status}
         onChange={(event) => setStatus(event.target.value)}
       >
-        <option value="الكل">كل الحالات</option>
-        <option value="ظاهر">ظاهر</option>
-        <option value="مخفي">مخفي</option>
+        <option value="all">كل الحالات</option>
+        <option value="visible">ظاهر</option>
+        <option value="hidden">مخفي</option>
       </select>
 
       <button
@@ -93,50 +118,62 @@ function AdminBookVisibility() {
         تصفية
       </button>
 
-      <div className="books-table-wrap">
-        <table className="books-table">
-          <thead>
-            <tr>
-              <th>الكتاب</th>
-              <th>المؤلف</th>
-              <th>حالة الاعتماد</th>
-              <th>الظهور</th>
-              <th>الإجراء</th>
-            </tr>
-          </thead>
+      {error && <p className="form-error">{error}</p>}
 
-          <tbody>
-            {filteredBooks.map((book) => (
-              <tr key={book.id}>
-                <td>{book.title}</td>
-                <td>{book.author}</td>
-                <td>{book.approval}</td>
-                <td>{book.visibility}</td>
-
-                <td>
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    onClick={() => toggleVisibility(book.id)}
-                  >
-                    {book.visibility === "ظاهر"
-                      ? "إخفاء الإعلان"
-                      : "إظهار الإعلان"}
-                  </button>
-                </td>
-              </tr>
-            ))}
-
-            {filteredBooks.length === 0 && (
+      {loading ? (
+        <p>جاري تحميل الكتب...</p>
+      ) : (
+        <div className="books-table-wrap">
+          <table className="books-table">
+            <thead>
               <tr>
-                <td colSpan="5">
-                  لا توجد نتائج مطابقة
-                </td>
+                <th>الكتاب</th>
+                <th>المؤلف</th>
+                <th>حالة الاعتماد</th>
+                <th>الظهور</th>
+                <th>الإجراء</th>
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+
+            <tbody>
+              {filteredBooks.map((book) => (
+                <tr key={book._id}>
+                  <td>{book.title}</td>
+
+                  <td>
+                    {book.author?.fullName || "غير معروف"}
+                  </td>
+
+                  <td>{approvalLabel(book.status)}</td>
+
+                  <td>{book.visible ? "ظاهر" : "مخفي"}</td>
+
+                  <td>
+                    <button
+                      className="button button-secondary"
+                      type="button"
+                      disabled={updatingId === book._id}
+                      onClick={() => toggleVisibility(book)}
+                    >
+                      {book.visible
+                        ? "إخفاء الإعلان"
+                        : "إظهار الإعلان"}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+
+              {filteredBooks.length === 0 && (
+                <tr>
+                  <td colSpan="5">
+                    لا توجد نتائج مطابقة
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }
