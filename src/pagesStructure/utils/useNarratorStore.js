@@ -1,56 +1,163 @@
-import { useEffect, useMemo, useState } from "react";
-import { createInitialState, findProject } from "../data/narratorData";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { apiRequest } from "../../api/client";
+import { createInitialState, findProject as findDemoProject } from "../data/narratorData";
 import { newId } from "./narratorHelpers";
 
-//local storage cannot store blob or file objects, 
-// so we store the audio files in memory 
-// and use object urls to play them.
+// Audio files are not stored on the server yet (only their link is saved),
+// so the files picked in this session are kept in memory to play them back.
 const audioUrls = new Map();
 
 export function getAudioUrl(id) {
   return audioUrls.get(id) || "";
 }
-//he data is saved per account, u
-// sing the email in the key, so narrators on the same 
-// browser don’t see each other’s data. On start it tries to load 
-// the saved data; if there’s none or it’s corrupted (try/catch), 
-// it falls back to the initial demo state
 
-function storageKey(email) {
-  return `rawiNarrator:${email}`;
+// ---------- turning API data into the shape the narrator pages use ----------
+
+const GENDER_LABELS = { male: "ذكر", female: "أنثى", any: "أي" };
+const NOT_SET = "غير محدد";
+
+function capitalize(text) {
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
-function loadState(session) {
+function fileNameFrom(url) {
+  return (url || "").split("/").pop() || "audio.mp3";
+}
+
+function toProject(p) {
+  return {
+    id: p._id,
+    title: p.title,
+    author: p.author?.fullName || "",
+    genre: p.genre,
+    dialect: p.dialect || NOT_SET,
+    voiceStyle: p.voiceStyle || NOT_SET,
+    gender: GENDER_LABELS[p.gender] || "أي",
+    chapters: p.chapters ?? "—",
+    hours: p.estimatedHours ?? "—",
+    fee: p.budget,
+    deadline: p.deadline || "",
+    postedAt: p.createdAt,
+    approved: p.status === "approved",
+    open: p.status === "approved" && p.visible,
+    description: p.description,
+    passage: p.passage || "لم يضف المؤلف نص تجربة الأداء بعد.",
+    instructions: p.instructions || "لا توجد تعليمات إضافية."
+  };
+}
+
+function toAudition(a) {
+  return {
+    id: a._id,
+    projectId: a.project?._id || a.project,
+    projectTitle: a.project?.title || "",
+    fileName: fileNameFrom(a.audioUrl),
+    note: a.note || "",
+    submittedAt: a.createdAt,
+    updatedAt: a.updatedAt,
+    status: capitalize(a.status) // pending -> Pending, used by AUDITION_STATUS
+  };
+}
+
+function toSample(s, size = 0) {
+  return {
+    id: s._id,
+    title: s.title,
+    fileName: fileNameFrom(s.audioUrl),
+    size,
+    uploadedAt: s.createdAt,
+    primary: s.primary
+  };
+}
+
+function toPayment(p) {
+  return {
+    id: p._id,
+    projectTitle: p.project?.title || "",
+    amount: p.amount,
+    commission: p.commission,
+    net: p.narratorAmount,
+    status: p.status,
+    paidAt: p.paidAt
+  };
+}
+
+// ---------- local-only data (profile, assignments, notifications) ----------
+// These are not connected to the API yet, so they stay in localStorage per account.
+
+function storageKey(email) {
+  return `rawiNarrator:v2:${email}`;
+}
+
+function loadLocalState(session) {
+  const initial = createInitialState(session);
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey(session.email)) || "null");
-    if (saved && saved.profile) return saved;
+    if (saved && saved.profile) return { ...initial, ...saved };
   } catch {
     // ignore broken data
   }
-  return createInitialState(session);
+  return initial;
 }
 
 export function useNarratorStore(session) {
   const { name, email } = session;
-  const [state, setState] = useState(() => loadState(session));
 
-  //all narrator data lives in one state object. 
-  // The lazy initializer loads it only once.
-  //  The useEffect runs whenever the state changes and
-  //  writes it to localStorage, so data survives a refresh.
+  const [state, setState] = useState(() => ({
+    ...loadLocalState(session),
+    // these four come from the back-end
+    projects: [],
+    auditions: [],
+    samples: [],
+    payments: [],
+    loading: true,
+    loadError: ""
+  }));
+
+  // Save only the local parts
   useEffect(() => {
+    const { profile, assignments, notifications } = state;
     try {
-      localStorage.setItem(storageKey(email), JSON.stringify(state));
+      localStorage.setItem(storageKey(email), JSON.stringify({ profile, assignments, notifications }));
     } catch {
       // storage full or blocked
     }
   }, [state, email]);
 
-//every change goes through setState(prev => ...) 
-// and builds a new object with spread, map and 
-// filter, never editing the old one, so React detects 
-// the change and re-renders. useMemo creates these functions 
-// once per user instead of on every render.
+  // Load the narrator's real data from the API
+  const reload = useCallback(async () => {
+    setState((prev) => ({ ...prev, loading: true, loadError: "" }));
+    try {
+      const [projectsData, auditionsData, samplesData, paymentsData] = await Promise.all([
+        apiRequest("/projects"),
+        apiRequest("/auditions/mine"),
+        apiRequest("/voice-samples/mine"),
+        apiRequest("/payments/mine")
+      ]);
+
+      setState((prev) => ({
+        ...prev,
+        projects: projectsData.projects.map(toProject),
+        auditions: auditionsData.auditions.map(toAudition),
+        samples: samplesData.samples.map((s) => toSample(s)),
+        payments: paymentsData.payments.map(toPayment),
+        loading: false
+      }));
+    } catch (error) {
+      setState((prev) => ({ ...prev, loading: false, loadError: error.message }));
+    }
+  }, []);
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  // Looks in the real projects first, then in the demo projects used by My Projects
+  const findProject = useCallback(
+    (id) => state.projects.find((p) => p.id === id) || findDemoProject(id),
+    [state.projects]
+  );
+
   const actions = useMemo(() => {
     const addNotification = (prev, title, text) => [
       { id: newId("n"), title, text, at: new Date().toISOString() },
@@ -62,80 +169,52 @@ export function useNarratorStore(session) {
         setState((prev) => ({ ...prev, profile }));
       },
 
-      addSample(title, file) {
-        const id = newId("s");
-        audioUrls.set(id, URL.createObjectURL(file));
-
-        setState((prev) => ({
-          ...prev,
-          samples: [
-            {
-              id,
-              title,
-              fileName: file.name,
-              size: file.size,
-              uploadedAt: new Date().toISOString(),
-              primary: prev.samples.length === 0
-            },
-            ...prev.samples
-          ]
-        }));
+      // POST /voice-samples. Only the file's link is saved on the server for now.
+      async addSample(title, file, isFirst) {
+        const data = await apiRequest("/voice-samples", {
+          method: "POST",
+          body: { title, audioUrl: `/uploads/samples/${file.name}`, primary: isFirst }
+        });
+        audioUrls.set(data.sample._id, URL.createObjectURL(file));
+        setState((prev) => ({ ...prev, samples: [toSample(data.sample, file.size), ...prev.samples] }));
       },
 
+      // There is no API route to change the main sample yet, so this only changes the view
       setPrimarySample(id) {
         setState((prev) => ({
           ...prev,
-          samples: prev.samples.map((sample) => ({
-            ...sample,
-            primary: sample.id === id
-          }))
+          samples: prev.samples.map((sample) => ({ ...sample, primary: sample.id === id }))
         }));
       },
 
-      removeSample(id) {
+      // DELETE /voice-samples/:id
+      async removeSample(id) {
+        await apiRequest(`/voice-samples/${id}`, { method: "DELETE" });
         const url = audioUrls.get(id);
         if (url) URL.revokeObjectURL(url);
         audioUrls.delete(id);
-
-        setState((prev) => {
-          const remaining = prev.samples.filter((sample) => sample.id !== id);
-          if (remaining.length > 0 && !remaining.some((s) => s.primary)) {
-            remaining[0] = { ...remaining[0], primary: true };
-          }
-          return { ...prev, samples: remaining };
-        });
+        setState((prev) => ({ ...prev, samples: prev.samples.filter((sample) => sample.id !== id) }));
       },
 
-      submitAudition(projectId, file, note) {
-        const id = newId("a");
-        const now = new Date().toISOString();
-        audioUrls.set(id, URL.createObjectURL(file));
-        const project = findProject(projectId);
+      // POST /auditions
+      async submitAudition(project, file, note) {
+        const data = await apiRequest("/auditions", {
+          method: "POST",
+          body: { project: project.id, audioUrl: `/uploads/auditions/${file.name}`, note }
+        });
+        audioUrls.set(data.audition._id, URL.createObjectURL(file));
 
+        const audition = { ...toAudition(data.audition), projectTitle: project.title };
         setState((prev) => ({
           ...prev,
-          auditions: [
-            {
-              id,
-              projectId,
-              fileName: file.name,
-              note,
-              submittedAt: now,
-              updatedAt: now,
-              status: "Pending"
-            },
-            ...prev.auditions
-          ],
-          notifications: addNotification(
-            prev,
-            "تم إرسال تجربة أداء",
-            `أرسلت تجربتك لمشروع «${project.title}».`
-          )
+          auditions: [audition, ...prev.auditions],
+          notifications: addNotification(prev, "تم إرسال تجربة أداء", `أرسلت تجربتك لمشروع «${project.title}».`)
         }));
       },
 
+      // ---- My Projects (still demo data) ----
       uploadRecordings(projectId, files) {
-        const project = findProject(projectId);
+        const project = findDemoProject(projectId);
         const uploadedAt = new Date().toISOString();
 
         const recordings = files.map((file) => {
@@ -148,36 +227,21 @@ export function useNarratorStore(session) {
           ...prev,
           assignments: prev.assignments.map((item) =>
             item.projectId === projectId
-              ? {
-                  ...item,
-                  status: "delivered",
-                  progress: 100,
-                  authorComment: "",
-                  recordings: [...item.recordings, ...recordings]
-                }
+              ? { ...item, status: "delivered", progress: 100, authorComment: "", recordings: [...item.recordings, ...recordings] }
               : item
           ),
-          notifications: addNotification(
-            prev,
-            "تم رفع تسجيل",
-            `سُلّمت تسجيلات «${project.title}» للمؤلف للمراجعة.`
-          )
+          notifications: addNotification(prev, "تم رفع تسجيل", `سُلّمت تسجيلات «${project.title}» للمؤلف للمراجعة.`)
         }));
       },
 
       declineProject(projectId) {
-        const project = findProject(projectId);
-
+        const project = findDemoProject(projectId);
         setState((prev) => ({
           ...prev,
           assignments: prev.assignments.map((item) =>
             item.projectId === projectId ? { ...item, status: "declined" } : item
           ),
-          notifications: addNotification(
-            prev,
-            "تم الاعتذار عن مشروع",
-            `أُعيد فتح «${project.title}» للتجارب وتم إبلاغ المؤلف.`
-          )
+          notifications: addNotification(prev, "تم الاعتذار عن مشروع", `أُعيد فتح «${project.title}» للتجارب وتم إبلاغ المؤلف.`)
         }));
       },
 
@@ -186,17 +250,15 @@ export function useNarratorStore(session) {
       },
 
       resetDemo() {
-        setState(createInitialState({ name, email }));
+        const { profile, assignments, notifications } = createInitialState({ name, email });
+        setState((prev) => ({ ...prev, profile, assignments, notifications }));
       }
     };
   }, [name, email]);
 
-  return { state, ...actions };
+  return { state, findProject, reload, ...actions };
 }
 
 // extra notes on the narrator store:
-//the first uploaded sample becomes the main one,
-//  and deleting the main one promotes another, 
-// so there’s always exactly one main sample
-// uploading recordings sets the project to
-//  “delivered” and clears the author’s comment
+// projects, auditions, voice samples and payments come from the back-end API;
+// profile, My Projects (assignments) and notifications are still saved in the browser.

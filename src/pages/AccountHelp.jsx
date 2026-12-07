@@ -1,10 +1,11 @@
-
 import { useState } from "react";
 import {
   Link,
   useNavigate,
-  useSearchParams
+  useLocation
 } from "react-router-dom";
+
+import { apiRequest } from "../utils/api";
 
 import {
   digestPassword,
@@ -15,40 +16,42 @@ import {
 // Account Activation Page
 export function Activate() {
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const location = useLocation();
 
-  const [email, setEmail] = useState(
-    params.get("email") || ""
-  );
+  // Filled in automatically when the user comes from the register page
+  const registerToken = location.state?.token;
 
+  const [token, setToken] = useState(registerToken || "");
   const [message, setMessage] = useState("");
+  const [pending, setPending] = useState(false);
 
-  const handleActivate = (e) => {
+  const handleActivate = async (e) => {
     e.preventDefault();
+    setMessage("");
+    setPending(true);
 
-    const accounts = readAccounts();
+    try {
+      await apiRequest("/auth/activate", {
+        method: "POST",
+        body: { token: token.trim() }
+      });
 
-    const account = accounts.find(
-      (item) =>
-        item.email === email.trim().toLowerCase()
-    );
+      navigate("/login", {
+        state: {
+          message:
+            "تم تفعيل حسابك بنجاح. يمكنك تسجيل الدخول الآن."
+        }
+      });
 
-    if (!account) {
-      setMessage("لم يتم العثور على هذا الحساب.");
-      return;
+    } catch (err) {
+      setMessage(
+        err.status === 400
+          ? "رمز التفعيل غير صالح أو منتهي أو مستخدم من قبل."
+          : "تعذر الاتصال بالخادم. حاول مرة أخرى."
+      );
+    } finally {
+      setPending(false);
     }
-
-    // Simulate account activation
-    account.active = true;
-
-    writeAccounts(accounts);
-
-    navigate("/login", {
-      state: {
-        message:
-          "تم تفعيل حسابك التجريبي بنجاح. يمكنك تسجيل الدخول الآن."
-      }
-    });
   };
 
   return (
@@ -70,27 +73,31 @@ export function Activate() {
 
         <form onSubmit={handleActivate}>
 
-          <label htmlFor="activation-email">
-            البريد الإلكتروني
-          </label>
+          {!registerToken && (
+            <>
+              <label htmlFor="activation-token">
+                رمز التفعيل
+              </label>
 
-          <input
-            id="activation-email"
-            type="email"
-            dir="ltr"
-            placeholder="sara@example.com"
-            value={email}
-            onChange={(e) =>
-              setEmail(e.target.value)
-            }
-            required
-          />
+              <input
+                id="activation-token"
+                type="text"
+                dir="ltr"
+                value={token}
+                onChange={(e) =>
+                  setToken(e.target.value)
+                }
+                required
+              />
+            </>
+          )}
 
           <button
             type="submit"
             className="button button-dark button-full"
+            disabled={pending}
           >
-            تفعيل تجريبي
+            {pending ? "جارٍ التفعيل..." : "تفعيل الحساب"}
           </button>
 
         </form>

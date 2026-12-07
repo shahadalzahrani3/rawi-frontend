@@ -1,11 +1,6 @@
-
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import {
-  digestPassword,
-  readAccounts,
-  writeAccounts
-} from "../utils/demoAccounts";
+import { apiRequest } from "../utils/api";
 
 function Register() {
   const navigate = useNavigate();
@@ -80,42 +75,33 @@ function Register() {
 
     const email = form.email.trim().toLowerCase();
 
-    // Check if email already exists
-    if (readAccounts().some((account) => account.email === email)) {
-      setError("هذا البريد الإلكتروني مسجل مسبقاً.");
-      return;
-    }
-
     setPending(true);
 
     try {
-      // Demo password verification only
-      const salt = crypto.randomUUID();
-      const hash = await digestPassword(form.password, salt);
+      const data = await apiRequest("/auth/register", {
+        method: "POST",
+        body: {
+          fullName: form.name.trim(),
+          email: email,
+          phone: form.phone.trim(),
+          password: form.password,
+          role: form.role
+        }
+      });
 
-      const newAccount = {
-        name: form.name.trim(),
-        email: email,
-        phone: form.phone.trim(),
-        role: form.role,
-        salt: salt,
-        hash: hash,
-        active: false,
-        status: "normal",
-        failedAttempts: 0
-      };
+      // The server sends this token only in development (no email service yet)
+      navigate("/activate", {
+        state: { token: data.activationToken }
+      });
 
-      // Save demo account
-      writeAccounts([
-        ...readAccounts(),
-        newAccount
-      ]);
-
-      // Navigate to demo activation page
-      navigate(`/activate?email=${encodeURIComponent(email)}`);
-
-    } catch {
-      setError("تعذر إنشاء الحساب التجريبي. حاول مرة أخرى.");
+    } catch (err) {
+      if (err.status === 409) {
+        setError("هذا البريد الإلكتروني مسجل مسبقاً.");
+      } else if (err.status === 400) {
+        setError("يرجى التحقق من البيانات المدخلة.");
+      } else {
+        setError("تعذر الاتصال بالخادم. حاول مرة أخرى.");
+      }
     } finally {
       setPending(false);
     }
@@ -300,8 +286,8 @@ function Register() {
           </p>
 
           <p className="demo-disclaimer">
-            نموذج تفاعلي للتجربة فقط؛
-            تفعيل البريد الحقيقي يحتاج إلى خادم خلفي.
+            تفعيل الحساب تجريبي؛
+            لا تُرسل رسائل بريد حقيقية بعد.
           </p>
 
         </div>

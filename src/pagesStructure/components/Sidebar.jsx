@@ -5,6 +5,7 @@ function Sidebar() {
 
   const handleLogout = () => {
     sessionStorage.removeItem("rawiDemoUser");
+    sessionStorage.removeItem("rawiToken");
     navigate("/login");
   };
 

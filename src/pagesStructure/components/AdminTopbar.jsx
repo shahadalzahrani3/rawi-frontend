@@ -5,6 +5,7 @@ function AdminTopbar({ name }) {
 
   const handleLogout = () => {
     sessionStorage.removeItem("rawiDemoUser");
+     sessionStorage.removeItem("rawiToken");
     navigate("/login");
   };
 
