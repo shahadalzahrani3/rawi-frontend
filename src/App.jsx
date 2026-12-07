@@ -20,7 +20,9 @@ import {
 } from "./pages/AccountHelp";
 
 // Author Pages
-import Sidebar from "./pagesStructure/components/Sidebar";
+import AuthorShell from "./pagesStructure/components/AuthorShell";
+import AuthorDeliveries from "./pagesStructure/pages/AuthorDeliveries";
+
 import Auditions from "./pagesStructure/pages/Auditions";
 import AuthorDashboard from "./pagesStructure/pages/AuthorDashboard";
 import MyBooks from "./pagesStructure/pages/MyBooks";
@@ -67,15 +69,9 @@ function PublicLayout() {
 
 // Layout for Author pages
 function AuthorLayout() {
-  return (
-    <div className="app-layout">
-      <Sidebar />
-      <main>
-        <Outlet />
-      </main>
-    </div>
-  );
+  return <AuthorShell />;
 }
+
 
 // Main Application
 function App() {
@@ -133,6 +129,8 @@ function App() {
           <Route path="/profile" element={<Profile />} />
           <Route path="/upload" element={<UploadBooks />} />
           <Route path="/auditions" element={<Auditions />} />
+          <Route path="/author/deliveries" element={<AuthorDeliveries />} />
+
         </Route>
 
         {/* Narrator Pages */}

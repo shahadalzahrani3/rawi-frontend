@@ -1,100 +1,96 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { apiRequest } from "../../api/client";
+import PageHeader from "../components/PageHeader";
+import { formatDate } from "../utils/narratorHelpers";
 
 const storageKey = "rawi.authorProfile";
 
-const emptyProfile = {
-  name: "",
-  email: "",
-  phone: "",
-};
-
-function getSavedProfile() {
-  const savedProfile = window.localStorage.getItem(storageKey);
-
-  if (!savedProfile) {
-    return emptyProfile;
-  }
-
+function readExtra() {
   try {
-    const parsedProfile = JSON.parse(savedProfile);
-    return {
-      name: typeof parsedProfile.name === "string" ? parsedProfile.name : "",
-      email: typeof parsedProfile.email === "string" ? parsedProfile.email : "",
-      phone: typeof parsedProfile.phone === "string" ? parsedProfile.phone : "",
-    };
-  } catch (error) {
-    console.error("Could not read the saved author profile.", error);
-    return emptyProfile;
+    return JSON.parse(localStorage.getItem(storageKey) || "null") || {};
+  } catch {
+    return {};
   }
 }
 
 function Profile() {
-  const [profile, setProfile] = useState(getSavedProfile);
+  const [account, setAccount] = useState(null);
+  const [extra, setExtra] = useState(() => ({ city: "", bio: "", ...readExtra() }));
+  const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  const updateField = (event) => {
+  // GET /auth/me: name, email, phone and role come from the account in the database
+  useEffect(() => {
+    apiRequest("/auth/me")
+      .then((data) => setAccount(data.user))
+      .catch((err) => setError(err.message));
+  }, []);
+
+  const update = (event) => {
     const { name, value } = event.target;
-    setProfile((currentProfile) => ({ ...currentProfile, [name]: value }));
+    setExtra((previous) => ({ ...previous, [name]: value }));
     setMessage("");
   };
 
+  // City and bio are kept on this device for now (there is no profile update route yet)
   const handleSubmit = (event) => {
     event.preventDefault();
-
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify(profile));
-      setMessage("تم حفظ بيانات الملف الشخصي على هذا الجهاز.");
-    } catch (error) {
-      console.error("Could not save the author profile.", error);
-      setMessage("تعذر حفظ الملف الشخصي. يرجى المحاولة مرة أخرى.");
+      localStorage.setItem(storageKey, JSON.stringify(extra));
+      setMessage("تم حفظ التغييرات.");
+    } catch {
+      setError("تعذر الحفظ. حاول مرة أخرى.");
     }
   };
 
+  const name = account?.fullName || "";
+
   return (
-    <section className="page-section">
-      <h1>الملف الشخصي</h1>
-      <form className="profile-form" onSubmit={handleSubmit}>
-        <label htmlFor="profile-name">الاسم الكامل</label>
-        <input
-          autoComplete="name"
-          id="profile-name"
-          name="name"
-          onChange={updateField}
-          required
-          value={profile.name}
-        />
+    <>
+      <PageHeader eyebrow="حساب مؤلف · FR-A2" title="الملف الشخصي">
+        <button className="button button-dark" type="submit" form="author-profile">حفظ التغييرات</button>
+      </PageHeader>
 
-        <label htmlFor="profile-email">البريد الإلكتروني</label>
-        <input
-          autoComplete="email"
-          id="profile-email"
-          name="email"
-          onChange={updateField}
-          required
-          type="email"
-          value={profile.email}
-        />
+      {error && <p className="form-error nr-page-alert" role="alert">{error}</p>}
+      {message && <p className="form-success nr-page-alert" role="status">{message}</p>}
 
-        <label htmlFor="profile-phone">رقم الهاتف</label>
-        <input
-          autoComplete="tel"
-          id="profile-phone"
-          name="phone"
-          onChange={updateField}
-          type="tel"
-          value={profile.phone}
-        />
+      <div className="nr-profile-grid">
+        <aside className="nr-card nr-avatar-card">
+          <div className="nr-avatar-lg" aria-hidden="true">{name.trim().charAt(0) || "؟"}</div>
+          <strong>{name || "—"}</strong>
+          <span className="nr-muted">مؤلف</span>
+          {account?.createdAt && <small className="nr-muted">عضو منذ {formatDate(account.createdAt)}</small>}
+        </aside>
 
-        <button className="button" type="submit">
-          حفظ التغييرات
-        </button>
-        {message && (
-          <p aria-live="polite" className="profile-message">
-            {message}
-          </p>
-        )}
-      </form>
-    </section>
+        <form id="author-profile" className="nr-card nr-form" onSubmit={handleSubmit} noValidate>
+          <div className="nr-form-row">
+            <label>
+              الاسم الكامل
+              <input value={name} readOnly />
+            </label>
+            <label>
+              البريد الإلكتروني
+              <input type="email" dir="ltr" value={account?.email || ""} readOnly />
+            </label>
+          </div>
+          <div className="nr-form-row">
+            <label>
+              رقم الجوال
+              <input type="tel" dir="ltr" value={account?.phone || ""} readOnly />
+            </label>
+            <label>
+              المدينة
+              <input name="city" value={extra.city} onChange={update} />
+            </label>
+          </div>
+          <label>
+            نبذة عن الكاتب
+            <textarea name="bio" value={extra.bio} onChange={update} maxLength={1000} placeholder="عرّف الرواة بأسلوبك وكتبك..." />
+          </label>
+          <small className="nr-muted">الاسم والبريد والجوال من حسابك المسجل.</small>
+        </form>
+      </div>
+    </>
   );
 }
 
