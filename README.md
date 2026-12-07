@@ -239,7 +239,7 @@ All demo accounts use the password `Rawi@1234`.
 | Health check | Render | https://rawi-api-nbff.onrender.com/api/health |
 | Database | MongoDB Atlas (M0 cluster), database `rawi_prod` | — |
 
-> **Note:** the back-end is on Render's free plan, which sleeps after 15 minutes without traffic. The **first request can take about 50 seconds** while it wakes up; after that it responds normally.
+> **Note:** the back-end is on Render's free plan, which sleeps after 15 minutes without traffic. To prevent this, an **UptimeRobot** monitor calls `/api/health` every 5 minutes, which keeps the API awake and alerts us if it goes down. If the monitor is ever paused, the first request can take about 50 seconds while the server wakes up.
 
 #### How the back-end is deployed
 1. Render → **New Web Service** → connected to this GitHub repository, branch `main`.
